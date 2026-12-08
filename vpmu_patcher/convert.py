@@ -19,8 +19,9 @@ import vpxsounds
 from vpmu_patcher import rom
 
 MARKER = "'==== PAD: the Spike 2 emulator drives this table (vpxshadow.py) ===="
-# the map's service switch -> the CPU board's: Select, Plus, Minus, Back
-SERVICE = {9008: 1009, 9009: 1010, 9010: 1011, 9011: 1012}
+# the map's service switch -> spike2.vbs's name for it. The CPU board's numbers differ by game
+# (109-112 on some, 1009-1012 on others), and spike2.vbs knows which.
+SERVICE = {9008: "swEnter", 9009: "swUp", 9010: "swDown", 9011: "swCancel"}
 # map settings that depend on work the upstream controller does itself
 UNSUPPORTED = ("switch_fakes", "switch_rewrite", "raw_lamp_rewrite", "mechs", "encoder_lamps")
 
@@ -141,7 +142,7 @@ def renumber(tail, devices):
                   lambda g: g[1] + one(g[2]), tail)
     tail = re.sub(r"(\.InitSw(?:8)? 0,)([\d,]+)",
                   lambda g: g[1] + ",".join(one(n) for n in g[2].split(",")), tail)
-    return re.sub(r"\b90(08|09|10|11)\b", lambda g: str(SERVICE[int(g[0])]), tail)
+    return re.sub(r"\b90(08|09|10|11)\b", lambda g: SERVICE[int(g[0])], tail)
 
 
 # ---------------------------------------------------------------- script

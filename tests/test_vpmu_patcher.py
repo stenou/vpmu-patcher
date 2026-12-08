@@ -136,7 +136,7 @@ class Convert(unittest.TestCase):
                 "bsTrough.InitSw 0,1075,0\nController.Switch(9009) = True")
         self.assertEqual(convert.renumber(tail, self.devices()),
                          "Controller.Switch(93) = True : vpmTimer.PulseSw 20\n"
-                         "bsTrough.InitSw 0,20,0\nController.Switch(1010) = True")
+                         "bsTrough.InitSw 0,20,0\nController.Switch(swUp) = True")
         with self.assertRaises(convert.ConvertError):
             convert.renumber("vpmTimer.PulseSw 1099", self.devices())
 
@@ -168,6 +168,11 @@ class Convert(unittest.TestCase):
             self.assertEqual(convert.find_map(text, folder), mine)
             self.assertTrue(convert.find_map(text, built_in).endswith("john_wick_pro.shadow.json"))
             self.assertIsNone(convert.find_map("another table", built_in))
+
+    def test_service_buttons_use_spike2_names(self):
+        tail = "Controller.Switch(9008) = True : PadArrow = 9011 : Controller.Switch(9010) = False"
+        self.assertEqual(convert.renumber(tail, None),
+                         "Controller.Switch(swEnter) = True : PadArrow = swCancel : Controller.Switch(swDown) = False")
 
     def test_every_shipped_map_names_its_set(self):
         folder = convert.map_folder()
