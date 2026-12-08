@@ -169,6 +169,12 @@ class Convert(unittest.TestCase):
             self.assertTrue(convert.find_map(text, built_in).endswith("john_wick_pro.shadow.json"))
             self.assertIsNone(convert.find_map("another table", built_in))
 
+    def test_spike2_loads_after_the_games_name(self):
+        head = "\n".join(["LoadCoreFiles", "Sub LoadCoreFiles", 'ExecuteGlobal GetTextFile("controller.vbs")',
+                          "End Sub", 'Const cGameName = "jpsdeadpool"', ""])
+        out = convert.edit_table_part(head, "dpool_116").split("\n")
+        self.assertLess(out.index("Const Spike2UseVPMU = True"), out.index('LoadVPMALT "", "spike2.vbs", 3.61'))
+
     def test_service_buttons_use_spike2_names(self):
         tail = "Controller.Switch(9008) = True : PadArrow = 9011 : Controller.Switch(9010) = False"
         self.assertEqual(convert.renumber(tail, None),

@@ -286,7 +286,9 @@ def edit_table_part(head, set_name):
     else:
         while at + 1 < len(lines) and re.match(r"\s*(If\s+Err\b|On\s+Error\s+Goto\s+0)", lines[at + 1], re.I):
             at += 1
-    lines.insert(at + 1, call)
+    # spike2.vbs reads cGameName and Spike2UseVPMU as it loads, so it also goes after those
+    named = lines.index("Const Spike2UseVPMU = True")
+    lines.insert(max(at, named) + 1, call)
     return "\n".join(lines)
 
 
