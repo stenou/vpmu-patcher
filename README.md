@@ -41,11 +41,13 @@ stands for which switch and light.
 
 ### Tables with a built-in map
 
-Nothing more to do: follow [Use](#use) with the ROM set shown.
+Nothing more to do: follow [Use](#use) with the ROM set shown. These maps are the `.json` files in the
+`maps` folder beside `vpmu-patcher.exe`.
 
 | Table | ROM set |
 |---|---|
 | Deadpool by JPSalas (6.10 and 7.01) | `dpool_116` |
+| Godzilla Limited Edition 2.6 by marty02 | `godzilla_116h` |
 | John Wick Legend by JPSalas & marty | `jw_102` |
 | Jurassic Park Pro Le 4.02 by JPSalas & marty (its T-Rex does not move) | `jpark_116h` |
 
@@ -115,7 +117,7 @@ python -m unittest discover -s tests -t .
 
 Converting is built on [Pinball Asset Decryptor](https://github.com/davidvanderburgh/pinball-asset-decryptor)
 by David Vanderburgh (MIT): the maps, the script generator and the table writer, copied into
-`vpmu_patcher/upstream/` and `vpmu_patcher/maps/`.
+`vpmu_patcher/upstream/` and `maps/`.
 
 MIT; see [LICENSE](LICENSE). The release lists what it bundles in `THIRD-PARTY-LICENSES.txt`. This is
 an independent project, not affiliated with VPMU, Visual Pinball, Pinball Asset Decryptor or any

@@ -46,11 +46,15 @@ class ConvertError(Exception):
 
 # ---------------------------------------------------------------- maps
 
-def map_folders():
-    """The user's `maps` folder beside the program first, then the built-in maps."""
-    base = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False)
-                                           else os.path.dirname(__file__)))
-    return [os.path.join(base, "maps"), os.path.join(os.path.dirname(os.path.abspath(__file__)), "maps")]
+def map_folder():
+    """The `maps` folder beside the program (from source: the repository's)."""
+    program = sys.executable if getattr(sys, "frozen", False) else os.path.dirname(os.path.abspath(__file__))
+    return os.path.join(os.path.dirname(program), "maps")
+
+
+# a map's kind, by its file name -> the keys it must have
+KINDS = {".shadow.json": {"switches", "trough"},      # for the shadow map generator
+         ".vpxmap.json": {"switch_rewrite"}}          # for a table with a patcher of its own
 
 
 def load_map(path):
@@ -59,35 +63,34 @@ def load_map(path):
             m = json.load(f)
     except (OSError, ValueError) as e:
         raise ConvertError("cannot read the map %s: %s" % (path, e))
-    if not isinstance(m, dict) or not {"switches", "trough"} <= set(m):
-        raise ConvertError("%s is not a shadow map" % path)
+    needs = KINDS[".vpxmap.json" if path.endswith(".vpxmap.json") else ".shadow.json"]
+    if not isinstance(m, dict) or not needs <= set(m):
+        raise ConvertError("%s is not a table map" % path)
     return m
 
 
-def find_map(script, folders=None):
-    """The first shadow map whose `detect` words are all in the script, or None."""
+def find_map(script, folder=None):
+    """The map whose `detect` words are all in the script, or None."""
     script = script.lower()
-    for folder in folders or map_folders():
-        if not os.path.isdir(folder):
+    folder = folder or map_folder()
+    if not os.path.isdir(folder):
+        return None
+    fits = []
+    for name in sorted(os.listdir(folder)):
+        if not name.endswith(tuple(KINDS)):
             continue
-        fits = []
-        for name in sorted(os.listdir(folder)):
-            if not name.endswith(".shadow.json"):
-                continue
-            path = os.path.join(folder, name)
-            m = load_map(path)
-            words = [w.lower() for w in m.get("detect", [])]
-            if (words and all(w in script for w in words)
-                    and not any(w.lower() in script for w in m.get("detect_not", []))):
-                fits.append((not m.get("preferred"), name, path))
-        if fits:
-            return min(fits)[2]
-    return None
+        path = os.path.join(folder, name)
+        m = load_map(path)
+        words = [w.lower() for w in m.get("detect", [])]
+        if (words and all(w in script for w in words)
+                and not any(w.lower() in script for w in m.get("detect_not", []))):
+            fits.append((not m.get("preferred"), name, path))
+    return min(fits)[2] if fits else None
 
 
 def default_set(m):
-    """The VPMU set for a map: its own `vpmu.set`, else the one known for the title."""
-    return (m.get("vpmu") or {}).get("set") or {"john_wick_pro": "jw_102"}.get(m.get("title"))
+    """The VPMU set a map names, or None."""
+    return (m.get("vpmu") or {}).get("set")
 
 
 # ---------------------------------------------------------------- numbers

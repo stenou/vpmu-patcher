@@ -3,7 +3,7 @@ import argparse
 import os
 import sys
 
-from vpmu_patcher import __version__, convert, rom, script, table
+from vpmu_patcher import __version__, convert, godzilla, rom, script, table
 
 
 class Failed(Exception):
@@ -86,14 +86,15 @@ def run_patch(args, source_table, source_script, output):
 
 
 def run_convert(args, source_table, source_script, output, map_path):
-    m = convert.load_map(map_path)
-    set_name = (args.set or convert.default_set(m) or "").lower()
+    # a .vpxmap.json is for a table with a patcher of its own
+    engine = godzilla if map_path.endswith(".vpxmap.json") else convert
+    set_name = (args.set or convert.default_set(convert.load_map(map_path)) or "").lower()
     if not set_name:
         raise Failed("the map does not name a ROM set: give one with --set")
     rom_path = find_rom(args, args.table, output, set_name)
     print("%s -> converting with %s and %s (experimental)"
           % (args.table, os.path.basename(map_path), os.path.basename(rom_path)))
-    done = convert.Conversion(args.table, source_script, map_path, rom_path, set_name)
+    done = engine.Conversion(args.table, source_script, map_path, rom_path, set_name)
     print("  * the machine runs the game: the table's own rules, music and DMD are off")
     print("  * %d objects added" % len(done.items))
     for warning in done.warnings:

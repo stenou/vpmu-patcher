@@ -38,6 +38,7 @@
     "PAD-1935 (Mike: a rain overlay in multiball): the shadow game's KIRILL battle (StartBattle case 12) showed pluie, the table's full-playfield rain flasher, swept Spot1/Spot2 and raised the return lane posts (checkpost); its multiball and wizard battles tinted the GI (ChangeGi). None of it is the machine's: pluie.visible = 1 is neutered, and StartSpots, Spots_Timer, checkpost and ChangeGi are quiet."
   ],
   "title": "john_wick_pro",
+  "vpmu": {"set": "jw_102"},
   "model": "Pro",
   "preferred": true,
   "detect": [

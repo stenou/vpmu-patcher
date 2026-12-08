@@ -5,8 +5,8 @@ machine. Name it `*.shadow.json` and use it as described in
 [Tables without a built-in map](README.md#tables-without-a-built-in-map). Add `-n` to try it without
 writing anything.
 
-To use drag and drop instead, put the map in a `maps` folder beside `vpmu-patcher.exe` and include
-`vpmu.set`. The map's `detect` words pick the table, and your maps come before the built-in ones.
+To use drag and drop instead, put the map in the `maps` folder beside `vpmu-patcher.exe` and include
+`vpmu.set`. The map's `detect` words pick the table. To change a built-in conversion, edit its file there.
 
 Start small, with just enough to start a game and serve a ball, then add to it.
 
@@ -102,7 +102,7 @@ For more map features (locks, drop targets, adding triggers or lights the table 
 built-in `john_wick_pro.shadow.json` and the notes at the top of `vpmu_patcher/upstream/vpxshadow.py`.
 Not all of them have been tried with VPMU.
 
-To build your map into the tool, add it to `vpmu_patcher/maps/` and open a pull request. Never include
+To build your map into the tool, add it to `maps/` and open a pull request. Never include
 ROMs or tables.
 
 ## Table sounds

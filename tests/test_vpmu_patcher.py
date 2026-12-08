@@ -163,11 +163,25 @@ class Convert(unittest.TestCase):
             mine = os.path.join(folder, "mine.shadow.json")
             with open(mine, "w") as f:
                 f.write('{"switches": {}, "trough": {}, "detect": ["JOHN WICK"]}')
-            built_in = convert.map_folders()[-1]
+            built_in = convert.map_folder()
             text = "' JOHN WICK Script JPSalas & marty"
-            self.assertEqual(convert.find_map(text, [folder, built_in]), mine)
-            self.assertTrue(convert.find_map(text, [built_in]).endswith("john_wick_pro.shadow.json"))
-            self.assertIsNone(convert.find_map("another table", [built_in]))
+            self.assertEqual(convert.find_map(text, folder), mine)
+            self.assertTrue(convert.find_map(text, built_in).endswith("john_wick_pro.shadow.json"))
+            self.assertIsNone(convert.find_map("another table", built_in))
+
+    def test_every_shipped_map_names_its_set(self):
+        folder = convert.map_folder()
+        names = [n for n in os.listdir(folder) if n.endswith(".json")]
+        self.assertEqual(len(names), 4)
+        for name in names:
+            m = convert.load_map(os.path.join(folder, name))
+            self.assertTrue(convert.default_set(m) and m.get("detect"), name)
+
+    def test_godzilla_map_matches_only_that_table(self):
+        folder = convert.map_folder()
+        marty = 'LoadVPM "01000000","SEGA.VBS",3.10\nSet mMagnaSave2 = New cvpmMagnet\nsub magnettimer002_timer()'
+        self.assertTrue(convert.find_map(marty, folder).endswith("godzilla_le.vpxmap.json"))
+        self.assertIsNone(convert.find_map('LoadVPM "01000000","SEGA.VBS",3.10 \' Godzilla', folder))
 
 
 if __name__ == "__main__":
