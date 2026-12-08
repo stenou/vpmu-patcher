@@ -2,38 +2,51 @@
 
 Patches Visual Pinball X tables to run on the [VPMU](https://github.com/VPMUnleashed/vpmu) plugin.
 
-> **Early release.** The new tables pass VPX's integrity check and their scripts compile, but they
-> have had little or no play-testing. Please report what works and what does not.
+> **Early release.** The John Wick and Jurassic Park conversions have had short play tests. Other
+> tables have had little or none. Please report what works and what does not.
 
 ## Use
 
+You need a VPX version with plugin support, the VPMU plugin installed and enabled, and your own ROM set
+for the game. This tool includes no ROMs or tables.
+
 1. Download `vpmu-patcher-windows-x64.zip` from the Releases page and unzip it. Nothing else needs
    installing.
-2. Drag your table onto `vpmu-patcher.exe`; the window stays open until you press Enter. Or, to use
-   the options below, run it from a terminal in that folder:
+2. Put your ROM set's zip in `pinmame\roms` beside the table:
 
    ```
-   .\vpmu-patcher.exe "C:\Tables\Medieval Madness\Medieval Madness.vpx"
+   My Table\
+     My Table.vpx
+     pinmame\
+       roms\
+         jw_102.zip
    ```
 
-3. Play the new `... (VPMU).vpx` it writes beside your table. Your original is not changed.
+   A table with no ROM ([converting](#converting-tables-with-no-rom-experimental)) needs it **before you
+   run the tool**. A table already built on a ROM ([patching](#patching-tables-built-on-a-rom)) needs it
+   only to play, and can use PinMAME's own `roms` folder instead.
+3. Drag the table onto `vpmu-patcher.exe`, or run it from a terminal:
 
-To play, you also need a VPX version with plugin support, the VPMU plugin installed and enabled, and
-your own ROM set for the game. This tool includes no ROMs or tables.
+   ```
+   .\vpmu-patcher.exe "C:\Tables\My Table\My Table.vpx"
+   ```
+
+4. Play the new `My Table (VPMU).vpx` beside your table. Your original is not changed.
+
+The table's `.directb2s`, `.ini`, `.pov` and `.nix` files are copied or created to match the new name. If
+a `.vbs` with the table's name is beside it, that script is used, as it is the one VPX runs.
 
 | Option | |
 |---|---|
 | `-n`, `--dry-run` | report the changes, write nothing |
+| `-o <file>` | name the new table |
+| `-f`, `--force` | overwrite an existing new table |
 | `--set <set>` | choose the ROM set, e.g. `ccr_117` |
-| `--map <file>` | convert a table with no ROM using this map |
-| `--rom <zip>` | the ROM set to convert with |
-| `--modsol` | set `UseVPMModSol = 2` (lamp fades); check the flashers afterwards |
-| `--link-dmd` | link DMD flashers that have no LINK to VPMU's display |
+| `--map <file>` | convert using this map |
+| `--rom <zip>` | convert using a ROM set kept elsewhere (VPMU still needs it to play) |
+| `--modsol` | when patching, set `UseVPMModSol = 2` (lamp fades); check the flashers afterwards |
+| `--link-dmd` | when patching, link DMD flashers that have no LINK to VPMU's display |
 | `--script-out <file>` | also save the new script, to review it |
-| `-o <file>`, `-f` | output name; overwrite it |
-
-The table's `.directb2s`, `.ini`, `.nix` and `.pov` files are copied to match the new name. If a `.vbs`
-with the table's name is beside it, that script is the one used, as it is the one VPX runs.
 
 ## Patching: tables built on a ROM
 
@@ -51,7 +64,7 @@ end-of-stroke or mech switches.
 ## Converting: tables with no ROM (experimental)
 
 A scripted table of a Stern SPIKE 2 game can be wired to run the real game's code instead of its own
-rules. This needs a *map* saying which table object stands for which switch and light.
+rules. This needs a *map* saying which table object stands for which switch, coil and light.
 
 Built in:
 
@@ -61,8 +74,33 @@ Built in:
 | John Wick Legend by JPSalas & marty | `jw_102` |
 | Jurassic Park Pro Le 4.02 by JPSalas & marty (its T-Rex does not move) | `jpark_116h` |
 
-Put the ROM set's zip in `pinmame\roms` beside the table, or give `--rom`. In the game, **End** opens
-the coin door, **7 8 9 0** are the service buttons and the lockbar key is the Action Button.
+In a converted game, **End** opens the coin door, **7 8 9 0** are the service buttons and the lockbar
+key is the Action Button.
+
+### Other tables
+
+A table with no ROM and no map stops with "this table loads no PinMAME system script".
+
+1. Look for your game in
+   [Pinball Asset Decryptor's maps](https://github.com/davidvanderburgh/pinball-asset-decryptor/tree/main/tools/spike2_emu/vpx)
+   (`*.shadow.json`), or [write one](#writing-a-map).
+2. Try it without writing anything, naming the map and ROM set:
+
+   ```
+   .\vpmu-patcher.exe "My Table.vpx" --map deadpool_pro.shadow.json --set dpool_116 -n
+   ```
+
+3. Run the same command without `-n`, then play the new table.
+
+To use drag and drop instead, put the map in a `maps` folder beside `vpmu-patcher.exe` and add its ROM
+set to the map, for example `"vpmu": {"set": "dpool_116"},`. The map's `detect` words pick the table, and
+your maps come before the built-in ones.
+
+> **A map contains VBScript that ends up in your table and runs on your PC. Only use maps you trust.**
+
+Warnings about missing objects or switch names can mean the map was made for another version of the
+table. Some upstream maps depend on that project's own controller, which this tool does not replace; it
+warns about the cases it can detect.
 
 ### Table sounds
 
@@ -70,30 +108,18 @@ A conversion silences the table's own music, voices and effects, and keeps the p
 judges by name, so a themed effect can slip through. Silence it by listing it in the map's
 `mute_sounds`, using the name in the VPX editor's Sound Manager or in the script's `PlaySound` calls.
 
-### Your own maps
+## Writing a map
 
-Maps are Pinball Asset Decryptor's `*.shadow.json` format. Use one with `--map`, or put it in a `maps`
-folder beside `vpmu-patcher.exe`, where its `detect` words pick the table and it comes before the
-built-in ones. Add `"vpmu": {"set": "..."}` to name the ROM set, or give `--set`.
-
-> **A map contains VBScript that ends up in your table and runs on your PC. Only use maps you trust.**
-
-Other games are untested. Some of that project's maps depend on its own controller, which this tool
-does not replace; it warns about the cases it can detect.
-
-## Converting a table that has no map
-
-You write the map: a JSON file that says which table object stands for which switch, coil and light of
-the real machine. Start small, with just enough to start a game and serve a ball, then add to it.
+Start small, with just enough to start a game and serve a ball, then add to it.
 
 ### 1. Check the table can be converted
 
-- The game is a Stern SPIKE 2 title that VPMU lists, and you have its ROM set. To make a set from
-  your own SD card image, use `rom-builder\Build-RomSet.ps1` from the VPMU repository:
+- VPMU lists the game as a Stern SPIKE 2 title. To make its ROM set from your own SD card image, use the
+  VPMU repository's `rom-builder`:
   `.\Build-RomSet.ps1 -Image <card>.sdcard.raw -OutDir <folder>`.
-- The table is a scripted one (no ROM). Its script has a `cGameName`, loads `controller.vbs`, and
-  has `SolLFlipper` and `SolRFlipper` subs.
-- It has a drain kicker, a ball release kicker and a timer (usually `PulseTimer`).
+- The table's script has a `cGameName`, loads `controller.vbs`, and has `SolLFlipper` and `SolRFlipper`
+  subs.
+- The table has a drain kicker, a ball release kicker and a timer (usually `PulseTimer`).
 
 ### 2. List what the machine has
 
@@ -169,22 +195,17 @@ Save this as `mytable.shadow.json` and replace the values. The numbers shown are
 Name the slingshot and bumper switches with `SLING` or `BUMPER` in them: the tool uses that to turn
 them off when the game does.
 
-### 5. Try it
+### 5. Test it
 
-```
-.\vpmu-patcher.exe "mytable.vpx" --map mytable.shadow.json --rom "C:\path\jw_102.zip" -n
-```
-
-Fix any errors and warnings, then run it again without `-n`. Put the ROM set in `pinmame\roms` beside
-the new table and play. Add switches and lamps a few at a time, testing as you go. `--force`
-overwrites the previous attempt, and VPX's `vpinball.log` lists the switches and coils the game saw.
+Convert as in [Other tables](#other-tables), adding `-f` to overwrite your previous attempt. Add switches
+and lamps a few at a time; VPX's `vpinball.log` lists the switches and coils the game saw.
 
 For more map features (locks, drop targets, adding triggers or lights the table lacks), read the
-built-in `john_wick_pro.shadow.json` and the notes at the top of
-`vpmu_patcher/upstream/vpxshadow.py`. Not all of them have been tried with VPMU.
+built-in `john_wick_pro.shadow.json` and the notes at the top of `vpmu_patcher/upstream/vpxshadow.py`.
+Not all of them have been tried with VPMU.
 
-Once it plays well, put the map in a `maps` folder beside `vpmu-patcher.exe`. To build it into the tool,
-add it to `vpmu_patcher/maps/` and open a pull request. Never include ROMs or tables.
+To build your map into the tool, add it to `vpmu_patcher/maps/` and open a pull request. Never include
+ROMs or tables.
 
 ## Sharing patched tables
 
