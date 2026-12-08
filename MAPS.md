@@ -2,7 +2,7 @@
 
 A map is a JSON file saying which part of a table stands for which switch, coil and light of the real
 machine. Name it `*.shadow.json` and use it as described in
-[Tables without a built-in map](README.md#tables-without-a-built-in-map). Add `-n` to try it without
+[Other tables](README.md#other-tables). Add `-n` to try it without
 writing anything.
 
 To use drag and drop instead, put the map in the `maps` folder beside `vpmu-patcher.exe` and include
