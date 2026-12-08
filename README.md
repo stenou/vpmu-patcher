@@ -45,13 +45,6 @@ A window shows what it did. Press Enter to close it.
 
 Open `My Table (VPMU).vpx`, in the same folder. Your original table is not changed.
 
-| In the game | Key |
-|---|---|
-| Insert coin, start | 5, then 1 |
-| Open or close the coin door | End |
-| Service menu buttons (door open) | 7, 8, 9, 0 |
-| Action Button | your lockbar key |
-
 ## If it does not work
 
 | The window says | What to do |
