@@ -1,0 +1,5 @@
+import sys
+
+from vpmu_patcher.cli import main
+
+sys.exit(main())

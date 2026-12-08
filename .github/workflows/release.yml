@@ -1,0 +1,56 @@
+name: Publish release
+
+# Run it from the Actions tab (Run workflow), or push a tag such as v0.1.0.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Version tag, matching vpmu_patcher/__init__.py (e.g. v0.1.0)"
+        required: true
+      prerelease:
+        description: "Mark as a pre-release"
+        type: boolean
+        default: true
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tag matches the version in the program
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          version=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' vpmu_patcher/__init__.py)
+          if [ "$TAG" != "v$version" ]; then
+            echo "::error::tag '$TAG' does not match version '$version'"
+            exit 1
+          fi
+
+  build:
+    needs: check
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: vpmu-patcher-windows-x64
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+          PRERELEASE: ${{ github.event_name == 'push' || inputs.prerelease }}
+        run: >
+          gh release create "$TAG" vpmu-patcher-windows-x64.zip
+          --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA"
+          --title "$TAG" --generate-notes --prerelease="$PRERELEASE"

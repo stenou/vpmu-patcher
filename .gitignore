@@ -1,0 +1,9 @@
+__pycache__/
+/build/
+/dist/
+/target/
+*.spec
+*.zip
+*.vpx
+# read from a game's software: never publish
+devices.tsv
