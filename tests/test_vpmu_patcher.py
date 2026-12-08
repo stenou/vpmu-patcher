@@ -6,7 +6,7 @@ import unittest
 import pythoncom
 from win32com import storagecon
 
-from vpmu_patcher import convert, rom, script, table
+from vpmu_patcher import cli, convert, rom, script, table  # noqa: F401 (cli: it must at least import)
 import vpxfile
 
 WPC = "\r\n".join([

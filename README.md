@@ -9,7 +9,8 @@ Patches Visual Pinball X tables to run on the [VPMU](https://github.com/VPMUnlea
 
 1. Download `vpmu-patcher-windows-x64.zip` from the Releases page and unzip it. Nothing else needs
    installing.
-2. In a terminal in that folder, run it on your table:
+2. Drag your table onto `vpmu-patcher.exe`; the window stays open until you press Enter. Or, to use
+   the options below, run it from a terminal in that folder:
 
    ```
    .\vpmu-patcher.exe "C:\Tables\Medieval Madness\Medieval Madness.vpx"

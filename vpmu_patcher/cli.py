@@ -164,3 +164,28 @@ def main(argv=None):
         print("error: %s" % e, file=sys.stderr)
         return 1
     return 0
+
+
+def own_window():
+    """Whether Windows opened a console just for us: a double-click, or a table dropped on the exe."""
+    if sys.platform != "win32" or not sys.stdin or not sys.stdin.isatty():
+        return False
+    import ctypes
+    processes = (ctypes.c_uint * 2)()
+    return ctypes.windll.kernel32.GetConsoleProcessList(processes, 2) == 1
+
+
+def program():
+    """The exe's entry point: main(), then keep a window of our own open to be read."""
+    try:
+        if own_window() and len(sys.argv) == 1:
+            print("Drag a table (.vpx) onto vpmu-patcher.exe, or run it from a terminal.")
+            return 0
+        return main()
+    finally:
+        if own_window():
+            try:
+                print()
+                input("Press Enter to close.")
+            except (EOFError, KeyboardInterrupt):
+                pass

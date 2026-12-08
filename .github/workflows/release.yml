@@ -7,10 +7,6 @@ on:
       tag:
         description: "Version tag, matching vpmu_patcher/__init__.py (e.g. v0.1.0)"
         required: true
-      prerelease:
-        description: "Mark as a pre-release"
-        type: boolean
-        default: true
   push:
     tags: ["v*"]
 
@@ -42,15 +38,23 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # the release notes need the history and earlier tags
       - uses: actions/download-artifact@v4
         with:
           name: vpmu-patcher-windows-x64
+      - name: Release notes from the commits since the last version
+        run: |
+          previous=$(git describe --tags --abbrev=0 --match 'v*' "$GITHUB_SHA^" 2>/dev/null || true)
+          git log --no-merges --reverse --format='- %s%n%w(0,2,2)%b' ${previous:+"$previous.."}"$GITHUB_SHA" |
+            grep -viE '^ *(co-authored-by|signed-off-by):' | cat -s > notes.md
+          cat notes.md
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag || github.ref_name }}
-          PRERELEASE: ${{ github.event_name == 'push' || inputs.prerelease }}
         run: >
           gh release create "$TAG" vpmu-patcher-windows-x64.zip
           --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA"
-          --title "$TAG" --generate-notes --prerelease="$PRERELEASE"
+          --title "$TAG" --notes-file notes.md --generate-notes
