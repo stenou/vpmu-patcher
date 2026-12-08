@@ -2,7 +2,7 @@
 import os
 import sys
 
-__version__ = "0.2.0"
+__version__ = "0.2.1"
 
 # olefile walks a compound file's directory recursively; big tables hold thousands of streams.
 sys.setrecursionlimit(20000)

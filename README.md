@@ -52,12 +52,13 @@ end-of-stroke or mech switches.
 A scripted table of a Stern SPIKE 2 game can be wired to run the real game's code instead of its own
 rules. This needs a *map* saying which table object stands for which switch and light.
 
-Built in, both by JPSalas & marty:
+Built in:
 
 | Table | ROM set |
 |---|---|
-| John Wick Legend | `jw_102` |
-| Jurassic Park Pro Le 4.02 (its T-Rex does not move) | `jpark_116h` |
+| Deadpool by JPSalas (6.10 and 7.01) | `dpool_116` |
+| John Wick Legend by JPSalas & marty | `jw_102` |
+| Jurassic Park Pro Le 4.02 by JPSalas & marty (its T-Rex does not move) | `jpark_116h` |
 
 Put the ROM set's zip in `pinmame\roms` beside the table, or give `--rom`. In the game, **End** opens
 the coin door, **7 8 9 0** are the service buttons and the lockbar key is the Action Button.
