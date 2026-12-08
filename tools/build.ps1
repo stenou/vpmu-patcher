@@ -6,7 +6,7 @@ Set-Location (Join-Path $PSScriptRoot "..")
     --paths vpmu_patcher/upstream --add-data "vpmu_patcher/maps;vpmu_patcher/maps" run.py
 if ($LASTEXITCODE) { throw "PyInstaller failed" }
 $out = "dist/vpmu-patcher"
-Copy-Item README.md, LICENSE $out
+Copy-Item README.md, MAPS.md, LICENSE $out
 & $Python tools/licenses.py "$out/THIRD-PARTY-LICENSES.txt"
 if ($LASTEXITCODE) { throw "collecting licences failed" }
 & "$out/vpmu-patcher.exe" --version
