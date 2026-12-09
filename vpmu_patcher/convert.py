@@ -256,8 +256,10 @@ def edit_table_part(head, set_name):
                         "Const Spike2UseVPMU = True"]
 
     # spike2.vbs loads core.vbs itself, and LoadEM would put B2S.Server in `Controller`
+    core_at = None
     for i, line in enumerate(lines):
         if re.match(r'\s*ExecuteGlobal\s+GetTextFile\(\s*"core\.vbs"', line, re.I):
+            core_at = i
             lines[i] = "' core.vbs comes with spike2.vbs"
             if i + 1 < len(lines) and re.match(r"\s*If\s+Err\b", lines[i + 1], re.I):
                 lines[i + 1] = ""
@@ -269,7 +271,16 @@ def edit_table_part(head, set_name):
     at = next((i for i, ln in enumerate(lines) if loads.match(ln)), None)
     call = 'LoadVPMALT "", "spike2.vbs", 3.61'
     if at is None:
-        raise ConvertError("the table does not load controller.vbs")
+        own = _own_loader(lines)
+        if own is None or core_at is None:
+            raise ConvertError("the table does not load controller.vbs")
+        # the table carries controller.vbs's loader subs and loads core.vbs where its global code starts, so
+        # spike2.vbs takes that place
+        named = lines.index("Const Spike2UseVPMU = True")
+        if core_at < named:
+            raise ConvertError("the table loads core.vbs before it names its game")
+        lines[core_at] = "On Error Goto 0\n" + call   # not inside the sub's On Error Resume Next
+        return "\n".join(lines)
     sub = None
     for i in range(at, -1, -1):
         if re.match(r"\s*End\s+Sub\b", lines[i], re.I):
@@ -290,6 +301,21 @@ def edit_table_part(head, set_name):
     named = lines.index("Const Spike2UseVPMU = True")
     lines.insert(max(at, named) + 1, call)
     return "\n".join(lines)
+
+
+def _own_loader(lines):
+    """True, with the table's own LoadVPinMAME made over for spike2.vbs, when it carries its own loader subs
+    (LoadVPMALT, LoadController) instead of loading controller.vbs; None when it does not."""
+    if not any(re.match(r"\s*Sub\s+LoadVPMALT\b", ln, re.I) for ln in lines):
+        return None
+    # spike2.vbs defines LoadVPinMAME(VPMver, VBSfile, VBSver), which the table's own would clash with
+    for i, ln in enumerate(lines):
+        if re.match(r"\s*Sub\s+LoadVPinMAME\s*(?:\(\s*\))?\s*$", ln, re.I):
+            lines[i] = ln.replace("LoadVPinMAME", "PadOldLoadVPinMAME")
+    for i, ln in enumerate(lines):
+        if re.match(r"\s*LoadVPinMAME\s*$", ln, re.I):
+            lines[i] = re.sub(r"LoadVPinMAME", 'LoadVPinMAME "", "spike2.vbs", 3.61', ln, flags=re.I)
+    return True
 
 
 def tilt_objects(m):

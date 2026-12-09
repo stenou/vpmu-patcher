@@ -175,6 +175,17 @@ class Convert(unittest.TestCase):
         out = convert.edit_table_part(head, "dpool_116").split("\n")
         self.assertLess(out.index("Const Spike2UseVPMU = True"), out.index('LoadVPMALT "", "spike2.vbs", 3.61'))
 
+    def test_spike2_replaces_a_tables_own_loader(self):
+        head = "\n".join(['Const cGameName = "bksor"', "LoadCoreFiles", "Sub LoadCoreFiles", "On Error Resume Next",
+                          'ExecuteGlobal GetTextFile("core.vbs")', 'If Err Then MsgBox "no core.vbs"', "End Sub",
+                          "Sub LoadVPMALT(a, b, c)", "LoadController(\"VPMALT\")", "End Sub",
+                          "Sub LoadVPinMAME", "End Sub", "Sub LoadController(t)", "\tLoadVPinMAME", "End Sub", ""])
+        out = convert.edit_table_part(head, "bksor_119h").split("\n")
+        self.assertLess(out.index("Const Spike2UseVPMU = True"), out.index('LoadVPMALT "", "spike2.vbs", 3.61'))
+        self.assertLess(out.index("On Error Goto 0"), out.index('LoadVPMALT "", "spike2.vbs", 3.61'))
+        self.assertIn("Sub PadOldLoadVPinMAME", out)
+        self.assertIn('\tLoadVPinMAME "", "spike2.vbs", 3.61', out)
+
     def test_service_buttons_use_spike2_names(self):
         tail = "Controller.Switch(9008) = True : PadArrow = 9011 : Controller.Switch(9010) = False"
         self.assertEqual(convert.renumber(tail, None),
@@ -183,7 +194,7 @@ class Convert(unittest.TestCase):
     def test_every_shipped_map_names_its_set(self):
         folder = convert.map_folder()
         names = [n for n in os.listdir(folder) if n.endswith(".json")]
-        self.assertEqual(len(names), 4)
+        self.assertEqual(len(names), 5)
         for name in names:
             m = convert.load_map(os.path.join(folder, name))
             self.assertTrue(convert.default_set(m) and m.get("detect"), name)
