@@ -7,3 +7,5 @@ __pycache__/
 *.vpx
 # read from a game's software: never publish
 devices.tsv
+
+.claude/settings.local.json

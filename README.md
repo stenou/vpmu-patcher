@@ -13,6 +13,7 @@ Makes a copy of a Visual Pinball X table that runs the real game on the
 | Godzilla Limited Edition 2.6 by marty02 | `godzilla_116h` |
 | John Wick Legend by JPSalas & marty | `jw_102` |
 | Jurassic Park Pro Le 4.02 by JPSalas & marty (the T-Rex does not move) | `jpark_116h` |
+| Black Knight: Sword of Rage LE by Vinch52 & Meakin68 (untested) | `bksor_119h` |
 | Attack From Mars, Cactus Canyon, Medieval Madness, Monster Bash or FunHouse, built on `WPC.VBS` | `afmr_100`, `ccr_115`, `mmr_300`, `mbr_103` or `fh2_11` |
 | A table already made for `spike2.vbs` or `cgc.vbs` | the one it names |
 

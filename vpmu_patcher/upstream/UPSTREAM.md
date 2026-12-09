@@ -9,6 +9,7 @@ Exceptions: keys added here, to keep when replacing these with newer copies:
 - `../../maps/deadpool_pro.shadow.json`: `vpmu`
 - `../../maps/godzilla_le.vpxmap.json`: `vpmu`; `detect` narrowed so Sega's own table is not matched
 - `../../maps/john_wick_pro.shadow.json`: `vpmu`
+- `../../maps/sword_of_rage_le.shadow.json`: `vpmu`
 - `../../maps/jurassic_park_le.shadow.json`: `vpmu`, `mute_sounds`
 
 Do not edit the others: change `../convert.py` instead, so a newer copy can be dropped in.
