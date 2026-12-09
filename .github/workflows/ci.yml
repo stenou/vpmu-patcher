@@ -5,6 +5,11 @@ on:
     branches: [main]
   pull_request:
   workflow_call:        # the release workflow builds with these same steps
+    inputs:
+      version:
+        description: "Version to build as, when it is not the one in vpmu_patcher/__init__.py"
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -14,6 +19,11 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Set the release version
+        if: inputs.version != ''
+        shell: pwsh
+        run: |
+          (Get-Content vpmu_patcher/__init__.py) -replace '^__version__ = .*', '__version__ = "${{ inputs.version }}"' | Set-Content vpmu_patcher/__init__.py
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
