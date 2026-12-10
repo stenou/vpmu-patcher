@@ -2,7 +2,7 @@
 
 `vpxfile.py`, `vpxshadow.py`, `vpxsounds.py`, `patch_godzilla.py` and `../../maps/*.json` are unchanged copies from
 <https://github.com/davidvanderburgh/pinball-asset-decryptor> (`tools/spike2_emu/vpx/`),
-commit e89d7da0216b65e85f78bdc696514e38f6e77eb3. MIT licence, see `LICENSE` here.
+commit dd32978f673708a61b3ea707d62af398f5b1cbbf. MIT licence, see `LICENSE` here.
 
 Exceptions: keys added here, to keep when replacing these with newer copies:
 
