@@ -147,6 +147,14 @@ class Convert(unittest.TestCase):
         self.assertEqual(sorted(m["solenoids"]), ["1", "46"])
         self.assertEqual(len(missing), 1)
 
+    def test_upper_flipper_listens_on_its_own_coil(self):
+        m = {"solenoids": {"34": {"coil": [8, 7]}}}
+        devices = self.devices()
+        devices.coils[(8, 7)] = 9
+        tail = 'SolCallback(sLRFlipper) = "R"\nSolCallback(sURFlipper) = "U"\n'
+        self.assertEqual(convert.upper_flippers(tail, m, devices),
+                         'SolCallback(sLRFlipper) = "R"\nSolCallback(9) = "U"\n')
+
     def test_loads_spike2_after_controller_vbs(self):
         head = "\n".join(['Const cGameName = "John_wick_legend"', "LoadCoreFiles", "Sub LoadCoreFiles",
                           '    ExecuteGlobal GetTextFile("core.vbs")', '    If Err Then MsgBox "x"',
