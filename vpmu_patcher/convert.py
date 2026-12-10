@@ -132,6 +132,17 @@ def translate_coils(m, devices):
     return missing
 
 
+def upper_flippers(tail, m, devices):
+    """VPMU reports an upper flipper's coil under its own number only: just the lower pair
+    also come as core.vbs's 46 and 48, so sURFlipper (34) and sULFlipper (36) never fire."""
+    for number, const in (("34", "sURFlipper"), ("36", "sULFlipper")):
+        coil = tuple(m.get("solenoids", {}).get(number, {}).get("coil", ()))
+        if coil in devices.coils:
+            tail = re.sub(r"^SolCallback\(%s\)" % const, "SolCallback(%d)" % devices.coils[coil],
+                          tail, flags=re.M)
+    return tail
+
+
 def renumber(tail, devices):
     """The map's switch numbers (1000 + id) in the generated script -> the machine's."""
     def one(text):
@@ -384,6 +395,7 @@ def to_vpmu(script, m, devices, set_name):
              "\t" + " : ".join("Controller.Switch(%d) = True" % n for n in trough),
              "End Sub",
              'SolCallback(GameOnSolenoid) = "vpmNudge.SolGameOn"']
+    tail = upper_flippers(tail, m, devices)
     return head + sep + tail + "\n".join(extra) + "\n" + lamp_script(m, devices)
 
 
