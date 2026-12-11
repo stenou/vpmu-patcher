@@ -209,7 +209,7 @@ class Convert(unittest.TestCase):
     def test_every_shipped_map_names_its_set(self):
         folder = convert.map_folder()
         names = [n for n in os.listdir(folder) if n.endswith(".json")]
-        self.assertEqual(len(names), 9)
+        self.assertEqual(len(names), 8)
         for name in names:
             m = convert.load_map(os.path.join(folder, name))
             self.assertTrue(convert.default_set(m) and m.get("detect"), name)
