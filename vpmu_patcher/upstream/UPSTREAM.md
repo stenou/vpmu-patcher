@@ -8,6 +8,7 @@ Exceptions: keys added here, to keep when replacing these with newer copies:
 
 - `../../maps/deadpool_pro.shadow.json`: `vpmu`
 - `../../maps/foo_fighters_le.shadow.json`: `vpmu`
+- `../../maps/foo_fighters_pro.shadow.json`: `vpmu` (the map the table uses: it is `preferred` over the LE one)
 - `../../maps/godzilla_pro.shadow.json`: `vpmu` (the map ships with the Godzilla Pro Colour and B&W Mod)
 - `../../maps/godzilla_le.vpxmap.json`: `vpmu`; `detect` narrowed so Sega's own table is not matched
 - `../../maps/john_wick_pro.shadow.json`: `vpmu`
