@@ -12,6 +12,7 @@ Makes a copy of a Visual Pinball X table that runs the real game on the
 | Deadpool by JPSalas (6.10 or 7.01) | `dpool_116` |
 | Godzilla Limited Edition 2.6 by marty02 | `godzilla_116h` |
 | John Wick Legend by JPSalas & marty | `jw_102` |
+| JP's Foo Fighters 0.5.0 by JPSalas (untested; the Overlord fork does not work) | `ff_105h` |
 | Jurassic Park Pro Le 4.02 by JPSalas & marty (the T-Rex does not move) | `jpark_116h` |
 | Black Knight: Sword of Rage LE by Vinch52 & Meakin68 (untested) | `bksor_119h` |
 | Attack From Mars, Cactus Canyon, Medieval Madness, Monster Bash or FunHouse, built on `WPC.VBS` | `afmr_100`, `ccr_115`, `mmr_300`, `mbr_103` or `fh2_11` |
