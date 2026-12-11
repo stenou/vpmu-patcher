@@ -335,11 +335,19 @@ def tilt_objects(m):
             if obj != "_" and re.search(r"SLING|BUMPER", s.get("name", "").split(" (")[0], re.I)]
 
 
+def drop_generated_lamps(tail):
+    """A table saved already patched (the Godzilla Pro colour mod) has the generator's lamp loop:
+    ours replaces it."""
+    return re.sub(r"^'---- the machine's lamps: number 1000.*?^Sub PadDumpLamps\b.*?^End Sub\n", "",
+                  tail, flags=re.M | re.S)
+
+
 def to_vpmu(script, m, devices, set_name):
     head, sep, tail = script.partition(MARKER)
     if not sep:
         raise ConvertError("the generator's output has changed: no bridge marker")
     head = edit_table_part(head, set_name)
+    tail = drop_generated_lamps(tail)
     tail = renumber(tail, devices)
 
     tail = replace_once(tail, r"^Function PadB2SCtl\b.*?^End Function",
@@ -373,7 +381,7 @@ def to_vpmu(script, m, devices, set_name):
     after += ["\t%s.StopPlay" % s for s in m.get("_lightseqs", [])]
     tail = replace_once(tail, r"(?=^End Sub\n\nSub Table1_Exit)", "\n".join(after) + "\n",
                         "the end of Table1_Init")
-    tail = replace_once(tail, r"^\tController\.PadB2SFinish\n\tIf IsObject\(PadB2S\)[^\n]*\n",
+    tail = replace_once(tail, r"^(?:\tController\.PadDOFFinish\n)?\tController\.PadB2SFinish\n(?:\tIf IsObject\(PadB2S\)[^\n]*\n)?",
                         "\tIf B2SOnALT Then B2SController.Stop\n", "the shutdown")
     # the upstream test hook reads key presses from a file in %TEMP%
     tail = replace_once(tail, r"^Sub PadTestTimer_Timer\b.*?^End Sub\n", "", "the test hook")
@@ -428,7 +436,8 @@ class Conversion:
             if not table.verify():
                 raise ConvertError("the table does not pass VPX's integrity check")
             info = [table.item_info(d) for d in table.items]
-            names = {n.lower() for _, n, _ in info}
+            existing = {n.lower() for _, n, _ in info}
+            names = set(existing)
             for key in ("retrofit_triggers", "retrofit_items", "retrofit_targets"):
                 names |= {n.lower() for n in m.get(key, {})}
             names |= {n.lower() for n in m.get("retrofit_lights", {}).get("lights", {})}
@@ -441,10 +450,17 @@ class Conversion:
             m["_shapes"] = sorted(n for k, n, _ in info if k in vpxshadow.SHAPELESS)
 
             self.report = []
-            script, self.report = vpxshadow.patch(script_text.replace("\r\n", "\n"), m)
+            script_text = script_text.replace("\r\n", "\n")
+            if MARKER in script_text:
+                # a mod saved from an already patched table (the Godzilla Pro colour mod) has the
+                # bridge and its objects: patching again would define everything twice
+                script = script_text
+            else:
+                script, self.report = vpxshadow.patch(script_text, m)
             script = to_vpmu(script, m, devices, self.set)
             script, self.streams = vpxsounds.quiet(script, table.ole, self.report, m.get("mute_sounds", ()))
-            self.items = vpxshadow.retrofit_items(table, m)
+            self.items = [d for d in vpxshadow.retrofit_items(table, m)
+                          if table.item_info(d)[1].lower() not in existing]
             self.streams.update(vpxshadow.auto_plunger_item(table, m))
             self.streams.update(vpxshadow.item_fields(table, m))
         except (AssertionError, KeyError, ValueError) as e:

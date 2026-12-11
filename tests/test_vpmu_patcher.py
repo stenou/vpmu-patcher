@@ -166,6 +166,13 @@ class Convert(unittest.TestCase):
         self.assertNotIn('    ExecuteGlobal GetTextFile("core.vbs")', out)
         self.assertNotIn("    LoadEM", out)
 
+    def test_drops_the_lamp_loop_of_an_already_patched_table(self):
+        tail = ("Sub A\nEnd Sub\n'---- the machine's lamps: number 1000 + node\nSub PadLampsInit\nEnd Sub\n"
+                "Sub PadDumpLamps(path)\n\tx = 1\nEnd Sub\nSub DMD_StartSplash : End Sub\n"
+                "'---- the machine's coils\n")
+        self.assertEqual(convert.drop_generated_lamps(tail),
+                         "Sub A\nEnd Sub\nSub DMD_StartSplash : End Sub\n'---- the machine's coils\n")
+
     def test_a_users_map_comes_before_the_built_in_one(self):
         with tempfile.TemporaryDirectory() as folder:
             mine = os.path.join(folder, "mine.shadow.json")
@@ -202,7 +209,7 @@ class Convert(unittest.TestCase):
     def test_every_shipped_map_names_its_set(self):
         folder = convert.map_folder()
         names = [n for n in os.listdir(folder) if n.endswith(".json")]
-        self.assertEqual(len(names), 6)
+        self.assertEqual(len(names), 8)
         for name in names:
             m = convert.load_map(os.path.join(folder, name))
             self.assertTrue(convert.default_set(m) and m.get("detect"), name)
