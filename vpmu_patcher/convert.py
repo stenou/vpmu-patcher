@@ -40,7 +40,6 @@ NIX = """# {title} LCD, drawn by VPMU
 \t\t\tSize: [1360, 768]
 """
 
-
 class ConvertError(Exception):
     pass
 
@@ -154,6 +153,41 @@ def renumber(tail, devices):
     tail = re.sub(r"(\.InitSw(?:8)? 0,)([\d,]+)",
                   lambda g: g[1] + ",".join(one(n) for n in g[2].split(",")), tail)
     return re.sub(r"\b90(08|09|10|11)\b", lambda g: SERVICE[int(g[0])], tail)
+
+
+# ---------------------------------------------------------------- latched posts
+
+def latches(m):
+    """The map's latched posts: ones the table has no switch for, which upstream's controller follows."""
+    return [f for name, f in m.get("switch_fakes", {}).items() if name != "_" and f.get("kind") == "latch"]
+
+
+def latch_script(m, devices):
+    """Each latched post follows its two coils: `up` pops it up, `down` alone lets it go. The game
+    reads its state on `switch`, and the table's `callback` moves its posts."""
+    out = []
+    for i, f in enumerate(latches(m)):
+        up, down = (devices.coils.get(tuple(f[k])) for k in ("up", "down"))
+        if up is None or down is None:
+            raise ConvertError("this ROM has no coils for the %s" % f["name"])
+        switch = switch_number(devices, f["switch"])
+        out += ["", "'---- the %s: a latched post the table has no switch for" % f["name"],
+                "Dim PadUpCoil%d, PadDownCoil%d" % (i, i),
+                "Sub PadLatch%d(up)" % i,
+                "\tController.Switch(%d) = up" % switch,
+                "\t%s up" % f["callback"],
+                "End Sub",
+                "Sub PadUp%d(e)" % i,
+                "\tPadUpCoil%d = e" % i,
+                "\tIf e Then PadLatch%d True Else If PadDownCoil%d Then PadLatch%d False" % (i, i, i),
+                "End Sub",
+                "Sub PadDown%d(e)" % i,
+                "\tPadDownCoil%d = e" % i,
+                "\tIf e And Not PadUpCoil%d Then PadLatch%d False" % (i, i),
+                "End Sub",
+                'SolCallback(%d) = "PadUp%d"' % (up, i),
+                'SolCallback(%d) = "PadDown%d"' % (down, i)]
+    return "".join(line + "\n" for line in out)
 
 
 # ---------------------------------------------------------------- script
@@ -404,7 +438,7 @@ def to_vpmu(script, m, devices, set_name):
              "End Sub",
              'SolCallback(GameOnSolenoid) = "vpmNudge.SolGameOn"']
     tail = upper_flippers(tail, m, devices)
-    return head + sep + tail + "\n".join(extra) + "\n" + lamp_script(m, devices)
+    return head + sep + tail + "\n".join(extra) + "\n" + latch_script(m, devices) + lamp_script(m, devices)
 
 
 # ---------------------------------------------------------------- the table
@@ -421,7 +455,9 @@ class Conversion:
             raise ConvertError("the map does not name a ROM set: give one with --set")
         self.title = m.get("title", self.set)
         self.warnings = ["the map uses '%s', which only upstream's controller does" % k
-                         for k in UNSUPPORTED if m.get(k)]
+                         for k in UNSUPPORTED if m.get(k)
+                         # latched posts are followed here (latch_script), other kinds of fake are not
+                         and not (k == "switch_fakes" and len(latches(m)) == len(set(m[k]) - {"_"}))]
         devices = rom.read(rom_path)
         self.warnings += check_names(m, devices)
         self.warnings += translate_coils(m, devices)
