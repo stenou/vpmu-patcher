@@ -155,6 +155,31 @@ class Convert(unittest.TestCase):
         self.assertEqual(convert.upper_flippers(tail, m, devices),
                          'SolCallback(sLRFlipper) = "R"\nSolCallback(9) = "U"\n')
 
+    def test_follows_a_latched_post(self):
+        m = {"switch_fakes": {"_": "why", "fork": {"kind": "latch", "up": [9, 4], "down": [9, 3], "switch": 84,
+                                                   "callback": "PadForkPost", "name": "FORK"}}}
+        devices = self.devices()
+        devices.switches[84] = (52, "Fork Up")
+        devices.coils.update({(9, 4): 14, (9, 3): 13})
+        out = convert.latch_script(m, devices)
+        for line in ("Controller.Switch(52) = up", "PadForkPost up", 'SolCallback(14) = "PadUp0"',
+                     'SolCallback(13) = "PadDown0"'):
+            self.assertIn(line, out)
+        del devices.coils[(9, 3)]
+        with self.assertRaises(convert.ConvertError):
+            convert.latch_script(m, devices)
+        self.assertEqual(convert.latch_script({}, devices), "")
+
+    def test_swaps_the_lights_a_later_table_renamed(self):
+        def lamps(script):
+            m = {"swap_lamps": [{"when": 'myVersion = "7.', "lights": ["Light022", "Light023"]}],
+                 "lamps": {"Light022": "left ramp", "Light023": "crossover"}}
+            convert.swap_lights(m, script)
+            return m["lamps"]
+
+        self.assertEqual(lamps('Const myVersion = "7.0.0"'), {"Light022": "crossover", "Light023": "left ramp"})
+        self.assertEqual(lamps('Const myVersion = "0.50"'), {"Light022": "left ramp", "Light023": "crossover"})
+
     def test_loads_spike2_after_controller_vbs(self):
         head = "\n".join(['Const cGameName = "John_wick_legend"', "LoadCoreFiles", "Sub LoadCoreFiles",
                           '    ExecuteGlobal GetTextFile("core.vbs")', '    If Err Then MsgBox "x"',

@@ -6,7 +6,7 @@ Run the tool from source: `python run.py <table.vpx> [--map <file>] [--set <set>
 
 - `vpmu_patcher/upstream/` and `maps/*.json` are copies of Pinball Asset Decryptor's files. Do not edit them to
   change behaviour: change `vpmu_patcher/convert.py` instead. The only edits allowed are keys added to a map
-  (`vpmu`, `mute_sounds`), each listed in `vpmu_patcher/upstream/UPSTREAM.md`.
+  (`vpmu`, `mute_sounds`, `swap_lamps`), each listed in `vpmu_patcher/upstream/UPSTREAM.md`.
 - Never put ROMs, SD card images, `devices.tsv` or tables in the repo. ROM sets are the makers' software.
 - A release bumps `__version__` in `vpmu_patcher/__init__.py`. Commit only when asked.
 - `.claude/settings.local.json` is personal and not committed.

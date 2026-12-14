@@ -11,6 +11,7 @@
   ],
   "title": "foo_fighters_pro",
   "vpmu": {"set": "ff_105"},
+  "swap_lamps": [{"when": "Const myVersion = \"7.", "lights": ["Light022", "Light023"]}],
   "model": "Pro",
   "preferred": true,
   "detect": [
