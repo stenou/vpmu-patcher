@@ -170,15 +170,11 @@ class Convert(unittest.TestCase):
             convert.latch_script(m, devices)
         self.assertEqual(convert.latch_script({}, devices), "")
 
-    def test_swaps_the_lights_a_later_table_renamed(self):
-        def lamps(script):
-            m = {"swap_lamps": [{"when": 'myVersion = "7.', "lights": ["Light022", "Light023"]}],
-                 "lamps": {"Light022": "left ramp", "Light023": "crossover"}}
-            convert.swap_lights(m, script)
-            return m["lamps"]
-
-        self.assertEqual(lamps('Const myVersion = "7.0.0"'), {"Light022": "crossover", "Light023": "left ramp"})
-        self.assertEqual(lamps('Const myVersion = "0.50"'), {"Light022": "left ramp", "Light023": "crossover"})
+    def test_foo_fighters_map_matches_only_version_7(self):
+        folder = convert.map_folder()
+        text = "' JP's Foo Fighters by jpsalas\nConst myVersion = \"%s\""
+        self.assertTrue(convert.find_map(text % "7.0.0", folder).endswith("foo_fighters_pro.shadow.json"))
+        self.assertIsNone(convert.find_map(text % "6.0.0", folder))
 
     def test_loads_spike2_after_controller_vbs(self):
         head = "\n".join(['Const cGameName = "John_wick_legend"', "LoadCoreFiles", "Sub LoadCoreFiles",

@@ -93,15 +93,6 @@ def default_set(m):
     return (m.get("vpmu") or {}).get("set")
 
 
-def swap_lights(m, script):
-    """The map's lamps under the names this version of the table gives its lights: a later one may have
-    swapped two (the map's `swap_lamps`: `when`, text in that version's script, and the `lights`)."""
-    for swap in m.get("swap_lamps", []):
-        if swap["when"] in script:
-            a, b = swap["lights"]
-            m["lamps"][a], m["lamps"][b] = m["lamps"][b], m["lamps"][a]
-
-
 # ---------------------------------------------------------------- numbers
 
 def switch_number(devices, theirs):
@@ -467,7 +458,6 @@ class Conversion:
                          for k in UNSUPPORTED if m.get(k)
                          # latched posts are followed here (latch_script), other kinds of fake are not
                          and not (k == "switch_fakes" and len(latches(m)) == len(set(m[k]) - {"_"}))]
-        swap_lights(m, script_text)
         devices = rom.read(rom_path)
         self.warnings += check_names(m, devices)
         self.warnings += translate_coils(m, devices)
