@@ -1,13 +1,9 @@
 {
   "_": [
-    "foo_fighters_pro on jpsalas's 'JPs Foo Fighters' 0.5.0 (VPForums 19519): the",
-    "same table as foo_fighters_le.shadow.json, on a Pro card. The table has no",
-    "upper playfield and no Overlord magnet or hit coil, as the Pro, so the Pro is",
-    "what Patch picks for it when both cards are there (`preferred`). Made from",
-    "the LE map: every switch renumbered by its name through the Pro 1.04.0",
-    "program's own switch table (each sits on the same node and bit as the LE's),",
-    "the LE's coils the Pro has none of left out (the table's outlane post stays",
-    "down), the lights as they are (the Pro's LEDs are where the LE's are)."
+    "foo_fighters_pro on jpsalas's 'Foo Fighters (Original 2025)' 7.0.0, on a Pro card.",
+    "The table has no upper playfield and no Overlord magnet or hit coil, as the Pro.",
+    "Made from upstream's Foo Fighters map: switches numbered by their names through the",
+    "Pro 1.04.0 program's own switch table, the lights under the names this table gives them."
   ],
   "title": "foo_fighters_pro",
   "vpmu": {"set": "ff_105"},
@@ -15,10 +11,11 @@
   "preferred": true,
   "detect": [
     "JP's Foo Fighters",
-    "jpsalas"
+    "jpsalas",
+    "Const myVersion = \"7."
   ],
   "output": "JP's Foo Fighters (PAD).vpx",
-  "table": {"name": "JP's Foo Fighters 0.5.0", "by": "jpsalas", "where": "VPForums", "url": "https://www.vpforums.org/index.php?app=downloads&showfile=19519"},
+  "table": {"name": "Foo Fighters (Original 2025) 7.0.0", "by": "jpsalas"},
   "solenoid_max": 68,
   "game_on": {"number": 40, "coils": [[8, 5], [8, 0]]},
   "cabinet": {"start": 1036, "launch": 1034, "launch_key": "LockBarKey", "tilt": 1038, "slam": 1045, "left_flipper": 1061, "right_flipper": 1060, "up_right_flipper": 1062, "coin": 1039, "coin_door_interlock": 1033},
@@ -67,19 +64,6 @@
   "plunger": {"lane_trigger": "swPlungerRest", "lane_switch": 63, "autoplunge": "plungerIM"},
   "trough": {"release": "BallRelease", "drain": "Drain", "switches": [72, 71, 70, 69, 68, 67, 73], "balls": 6, "kick": [90, 4]},
   "saucers": {},
-  "repatch": [
-    {"old": "Sub PadForkDown(e)", "why": "the Overlord never holds a ball, so its lock and All My Life Multiball never start", "since": "PAD-968: the Overlord fork is followed as the latch it is"},
-    {"old": "Sub LightningTarget_Slingshot\n    If Tilted Then Exit Sub", "why": "the kick target scores nothing and kicks weaker than the real one", "since": "PAD-982: the kick target is the game's KICK TARGET switch and kicks harder"},
-    {"old": "Sub Trigger015_UnHit : Controller.Switch(", "why": "hits on the ball the Overlord holds do not count, so All My Life Multiball never starts", "since": "PAD-982: the Overlord opto sees only the held ball's spot"},
-    {"old": "PlaySoundAt \"fx_slingshot_EM\", LightningTarget", "why": "the first kick target hit stops Visual Pinball with a script error (ball.x)", "since": "PAD-992: the kick target sounds at the target beside it, as JP's own script does"},
-    {"old": "Sub PadKickTarget(e) : If e Then PlaySoundAt \"fx_slingshot_EM\", Target004 : End If : End Sub", "why": "the kick target fires no DOF and kicks weaker than the real one", "since": "PAD-1119: the kick target fires the right slingshot's DOF (104, 107) and kicks harder"},
-    {"old": "PadDim = RGB((v And 255) \\ 14", "why": "the shot arrows stay dark: their colour goes on at a 14th of its brightness", "since": "PAD-1101: a lit arrow's Color is its colour, as JP's own SetLightColor sets it"},
-    {"old": "Sub swPlungerRest_UnHit : Controller.Switch(1063) = False : swPlungerRest_UnHit_orig : End Sub", "why": "the table's own rules ran at every launch: its skill shot, songs and light effects, over the machine's lights", "since": "PAD-1099: the plunger lane's own subs stay out of the way"},
-    {"old": "Sub swPlungerRest_Hit : Controller.Switch(1063) = True : swPlungerRest_Hit_orig : End Sub", "why": "the table's own rules ran at every launch: its skill shot, songs and light effects, over the machine's lights", "since": "PAD-1099: the plunger lane's own subs stay out of the way"},
-    {"old": "If o.ColorFull <> v Then o.ColorFull = v", "why": "its colour inserts (the shot arrows and the like) never light", "since": "PAD-1113: a light's colour is read the way Visual Pinball hands it over"},
-    {"old": "Sub dt1_Hit : vpmTimer.PulseSw 1087 : End Sub", "why": "the game never sees its left drop targets stay down and the target behind them does not count, so the drop bank's perk cannot be maxed out", "since": "PAD-1212: the drops stay down for the game, the MOD target counts, the table's own playfield sounds play"},
-    {"absent": "PadLampHome.Exists(o.Name)", "why": "its GI bulbs stay white or go dark when the game lights its red or blue GI", "since": "PAD-1714: the GI bulbs take the colour of the machine's red, white and blue GI strings"}
-  ],
   "switch_fakes": {
     "_": "PAD-968: the Overlord fork is a latched post the table has no switch for. FORK RELEASE pops it up (it catches the ball: with capture lit the game arms both coils on the OVERLORD OPTO), FORK DOWN pulls it back onto its latch (the ball goes). The controller follows it, answers OVERLORD FORK UP and hands the table its state as solenoid 60 (up = the posts up, the ball held)",
     "fork": {"kind": "latch", "up": [9, 4], "down": [9, 3], "switch": 84, "solenoid": 60, "callback": "PadForkPost", "name": "OVERLORD FORK"}
@@ -134,10 +118,10 @@
     "Light038": {"leds": [[9, 16], [9, 17], [9, 18]], "rgb": true, "name": "CENTER SPINNER COMBO"},
     "Light041": {"leds": [[9, 3]], "name": "CENTER SPINNER FLASH (GUESS)"},
     "Light025": {"leds": [[8, 20], [8, 21], [8, 22]], "rgb": true, "name": "LEFT RAMP"},
-    "Light022": {"leds": [[8, 23], [8, 24], [8, 25]], "rgb": true, "name": "LEFT RAMP COMBO"},
+    "Light022": {"leds": [[8, 13], [8, 14], [8, 15]], "rgb": true, "name": "LEFT CROSSOVER COMBO"},
     "Light026": {"leds": [[8, 27]], "name": "LEFT RAMP BOLT"},
     "Light024": {"leds": [[8, 10], [8, 11], [8, 12]], "rgb": true, "name": "LEFT CROSSOVER"},
-    "Light023": {"leds": [[8, 13], [8, 14], [8, 15]], "rgb": true, "name": "LEFT CROSSOVER COMBO"},
+    "Light023": {"leds": [[8, 23], [8, 24], [8, 25]], "rgb": true, "name": "LEFT RAMP COMBO"},
     "Light045": {"leds": [[9, 33], [9, 34], [9, 35]], "rgb": true, "name": "UPPER LEFT LOOP"},
     "Light036": {"leds": [[9, 37], [9, 38], [9, 39]], "rgb": true, "name": "UPPER LEFT LOOP COMBO"},
     "Light049": {"leds": [[9, 27], [9, 28], [9, 29]], "rgb": true, "name": "UPPER LEFT RAMP"},
