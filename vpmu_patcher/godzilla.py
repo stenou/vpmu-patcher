@@ -1,9 +1,9 @@
 """marty02's "Godzilla Limited Edition" 2.6, moved from Sega's 1998 ROM to Stern's Godzilla on VPMU.
 
 Upstream's patch_godzilla.py rewires the table for its own controller. This module runs it
-unchanged, then moves the result to VPMU: spike2.vbs, the machine's own switch, coil and lamp
-numbers, and the things upstream's controller did itself (the shield motor) or that VPMU leaves
-to the table (flipper end-of-stroke switches, the building's up and down switches).
+unchanged, then moves the result to VPMU: its start, the machine's own switch, coil and lamp
+numbers, and the flipper end-of-stroke switches, which VPMU leaves to the table. VPMU moves the shield
+and the building itself and closes their switches, so the table must not.
 """
 import re
 
@@ -12,8 +12,7 @@ import vpxfile
 import vpxsounds
 
 from vpmu_patcher import convert, rom
-
-BUILDING_UP = 8100          # the building's stepper, in steps from Building Down
+from vpmu_patcher.script import START
 
 
 def renumber(text, devices):
@@ -42,11 +41,10 @@ def to_vpmu(script, m, devices, set_name):
     switch = lambda i: convert.switch_number(devices, i)
     holds = m["switch_holds"]
     trough = [switch(i) for i in holds["trough"][:6]]
-    shield = m["switch_fakes"]["shield_motor"]
 
     script = renumber(script.replace("\r\n", "\n"), devices)
 
-    # the header: controller.vbs and spike2.vbs, and the set's name
+    # the header: controller.vbs, the set's name and VPMU's start
     script = once(script, r'ExecuteGlobal GetTextFile\("PADSPIKE2\.vbs"\)',
                   'ExecuteGlobal GetTextFile("controller.vbs")', "the controller script")
     script = once(script, r'If Err Then MsgBox "You need PADSPIKE2[^\n]*',
@@ -55,13 +53,12 @@ def to_vpmu(script, m, devices, set_name):
     script = once(script, r'^Const cGameName="godzilla_le"[^\n]*\n(?:PadB2SName = [^\n]*\n)?',
                   'Const cGameName = "%s"\n'
                   'Const B2ScGameName = "%s"   \' the backglass and DOF name\n'
-                  'Const Spike2UseVPMU = True\n'
                   'Const UseSolenoids = 1, UseLamps = 0, UseGI = 0, SCoin = "coin"\n'
                   % (set_name, backglass[1] if backglass else "godzilla"), "cGameName")
     script = once(script, r'^LoadVPM "01000000","PADSPIKE2\.vbs",3\.10',
-                  'LoadVPMALT "", "spike2.vbs", 3.61', "LoadVPM")
+                  START, "LoadVPM")
 
-    # the controller's start: lamps as levels, and the building's mech left on
+    # the controller's start: lamps as levels
     script = once(script, r"^[ \t]*On Error Resume Next[ \t]*\n[ \t]*With Controller\b.*?"
                           r"^[ \t]*End With[ \t]*\n[ \t]*On Error Goto 0[ \t]*\n",
                   "\tOn Error Resume Next\n"
@@ -92,9 +89,9 @@ def to_vpmu(script, m, devices, set_name):
                       "\tIf KeyCode = LockBarKey Then Controller.Switch(swLaunch) = %s\n" % (event, state),
                       "Table1_%s" % event)
 
-    # lamps: ours replace the table's; its fast lamp timer now does the table's mechanisms
+    # lamps: ours replace the table's; its fast lamp timer now does the flippers' switches
     script = once(script, r"^Sub LampTimer_Timer\(\).*?^End Sub",
-                  "Sub LampTimer_Timer()\n\tPadMechs\nEnd Sub", "LampTimer_Timer")
+                  "Sub LampTimer_Timer()\n\tPadFlipperSwitches\nEnd Sub", "LampTimer_Timer")
     script = once(script, r"^Sub UpdateLamps\b.*?^End Sub", "Sub UpdateLamps\nEnd Sub", "UpdateLamps")
     script = once(script, r"^Sub PadTestTimer_Timer\b.*?^End Sub\n", "", "the test hook")
 
@@ -102,52 +99,27 @@ def to_vpmu(script, m, devices, set_name):
     script = once(script, r"^SolCallback\(sULFlipper\)", "SolCallback(%d)" % devices.coils[(8, 6)],
                   "the upper flipper")
 
-    shield_coil = devices.coils[tuple(shield["coil"])]
     extra = [
         "",
         'SolCallback(GameOnSolenoid) = "vpmNudge.SolGameOn"',
-        'SolCallback(%d) = "PadShield"          \' SHIELD MOTOR' % shield_coil,
         "",
-        "' the balls' and the shield's switches, once the machine runs",
+        "' the balls' switches, once the machine runs",
         "Sub PadStartSwitches",
         "\t" + " : ".join("Controller.Switch(%d) = True" % n for n in trough),
-        "\tController.Switch(%d) = True" % switch(shield["closed"]),
         "End Sub",
         "",
-        "' the shield has no moving part on this table: its end switches follow the motor",
-        "Dim PadShieldOpen, PadShieldMoving",
-        "Sub PadShield(Enabled)",
-        "\tIf Not Enabled Or PadShieldMoving Then Exit Sub",
-        "\tPadShieldMoving = True",
-        "\tIf PadShieldOpen Then Controller.Switch(%d) = False Else Controller.Switch(%d) = False"
-        % (switch(shield["open"]), switch(shield["closed"])),
-        '\tvpmTimer.AddTimer %d, "PadShieldArrive \'"' % shield["travel_ms"],
-        "End Sub",
-        "Sub PadShieldArrive",
-        "\tPadShieldMoving = False",
-        "\tPadShieldOpen = Not PadShieldOpen",
-        "\tIf PadShieldOpen Then Controller.Switch(%d) = True Else Controller.Switch(%d) = True"
-        % (switch(shield["open"]), switch(shield["closed"])),
-        "End Sub",
-        "",
-        "' flipper end-of-stroke switches, and the building's from its stepper",
-        "Dim PadSent(4)",
+        "' flipper end-of-stroke switches",
+        "Dim PadSent(2)",
         "Sub PadSet(i, number, state)",
         "\tIf PadSent(i) = state Then Exit Sub",
         "\tController.Switch(number) = state",
         "\tPadSent(i) = state",
         "End Sub",
-        "Sub PadMechs",
+        "Sub PadFlipperSwitches",
         "\tOn Error Resume Next",
         "\tPadSet 0, %d, Abs(LeftFlipper.CurrentAngle - LeftFlipper.EndAngle) < 3" % switch(54),
         "\tPadSet 1, %d, Abs(RightFlipper.CurrentAngle - RightFlipper.EndAngle) < 3" % switch(65),
         "\tPadSet 2, %d, Abs(LeftFlipperH.CurrentAngle - LeftFlipperH.EndAngle) < 3" % switch(52),
-        "\tDim steps",
-        "\tErr.Clear",
-        "\tsteps = Controller.GetMech(0)",
-        "\tIf Err Then Exit Sub",
-        "\tPadSet 3, %d, steps >= %d     ' BUILDING UP" % (switch(92), BUILDING_UP),
-        "\tPadSet 4, %d, steps <= 20       ' BUILDING DOWN" % switch(93),
         "End Sub",
     ]
     return script + "\n".join(extra) + "\n" + convert.lamp_script(m, devices)

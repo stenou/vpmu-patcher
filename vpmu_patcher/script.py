@@ -1,16 +1,24 @@
 """The table script's side of the patch: plain text in, plain text out.
 
-The rules come from the VPMU README ("Making a table") and `src/cgc/CC_Z5.md`.
+The rules come from the VPMU README ("Making a table") and `src/cgc/CC_Z5.md`. They need VPMU 1.2.16 or
+newer, whose plugin holds spike2.vbs and cgc.vbs.
 """
 import re
 from dataclasses import dataclass, field
 
-# The Chicago Gaming and FunHouse 2.0 sets: VPMU runs them with the Williams numbers.
-REMAKE_SETS = ("afmr_100", "ccr_115", "ccr_117", "mmr_300", "mbr_103", "pulpf_102", "fh2_11")
+# The Chicago Gaming and Pedretti Gaming remakes, by the Williams system script their tables load: VPMU
+# runs them with the Williams numbers.
+REMAKE_SETS = {"wpc": ("afmr_100", "ccr_115", "ccr_117", "mmr_300", "mbr_103", "fh2_11", "totanr_0992"),
+               "s11": ("whirltc_070",)}
 
 # Williams set prefix -> the VPMU set that replaces it.
-REMAKES = (("afm_", "afmr_100"), ("cc_", "ccr_115"), ("mm_", "mmr_300"),
-           ("mb_", "mbr_103"), ("fh_", "fh2_11"))
+REMAKES = {"wpc": (("afm_", "afmr_100"), ("cc_", "ccr_115"), ("mm_", "mmr_300"),
+                   ("mb_", "mbr_103"), ("fh_", "fh2_11"), ("totan_", "totanr_0992")),
+           "s11": (("whirl_", "whirltc_070"),)}
+
+# Makes VPMU's controller. Naming the game has the plugin add spike2.vbs or cgc.vbs to the script, and start
+# B2S beside VPMU. Loading those scripts with LoadVPMALT is the older start, which VPMU will stop supporting.
+START = 'Set Controller = CreateObject("VPMU.Controller") : Controller.GameName = cGameName'
 
 # Cabinet switches spike2.vbs declares itself; a table must not.
 SPIKE2_SWITCHES = ("swCoin[1-4]|swStartButton|swTournament|swLaunch|swTilt|swSlamTilt|"
@@ -29,6 +37,7 @@ class Patched:
     set: str
     changes: list = field(default_factory=list)
     warnings: list = field(default_factory=list)
+    current: bool = False       # the table already started VPMU the current way
 
 
 def rx(pattern):
@@ -91,19 +100,23 @@ def patch(text, set_name=None, modsol=False):
     s = Script(text)
     changes, warnings = [], []
 
-    # The system script the table loads decides what has to change.
+    # The system script the table loads decides what has to change. A table that makes VPMU's controller
+    # itself needs none (one may keep the older start for old versions of VPMU).
     load = rx(r'\b(LoadVPM(?:ALT)?)\s*\(?\s*"([^"]*)"\s*,\s*"([^"]+\.vbs)"')
     load_line = s.find(load)
+    if s.has(r'\bSet\s+Controller\s*=\s*CreateObject\s*\(\s*"VPMU\.Controller"\s*\)'):
+        return patch_current(s, set_name, modsol)
     if load_line is None:
         raise Refused("this table loads no PinMAME system script (it is an EM or original table, or "
                       "builds its controller some other way). There is no emulated game in it for "
                       "VPMU to run, and a script patch cannot add one.")
     found = load.search(split_comment(s.lines[load_line])[0])
     loader, vbs = found[1], found[3]
-    system = {"spike2.vbs": "spike2", "cgc.vbs": "cgc", "wpc.vbs": "wpc"}.get(vbs.lower())
+    system = {"spike2.vbs": "spike2", "cgc.vbs": "cgc", "wpc.vbs": "wpc", "s11.vbs": "s11"}.get(vbs.lower())
     if system is None:
-        raise Refused("this table loads %s. VPMU only runs tables built on spike2.vbs, cgc.vbs or "
-                      "WPC.VBS." % vbs)
+        raise Refused("this table loads %s. VPMU only runs tables built on spike2.vbs, cgc.vbs, "
+                      "WPC.VBS or S11.VBS." % vbs)
+    remake_sets = REMAKE_SETS.get(system)       # None: the plugin has the system script
     if s.has(r"^\s*(Private\s+|Public\s+)?Sub\s+(LoadVPMALT|LoadController)\b"):
         raise Refused("this table carries its own copy of controller.vbs's loader subs, which would "
                       "override the ones VPMU needs. Remove them from the script, then patch it again.")
@@ -115,23 +128,34 @@ def patch(text, set_name=None, modsol=False):
     lower = original.lower()
     if set_name:
         chosen = set_name.lower()
-    elif system != "wpc" or lower in REMAKE_SETS:
+    elif not remake_sets or lower in remake_sets:
         chosen = lower
     else:
-        chosen = next((new for prefix, new in REMAKES if lower.startswith(prefix)), None)
+        chosen = next((new for prefix, new in REMAKES[system] if lower.startswith(prefix)), None)
         if chosen is None:
             raise Refused('VPMU has no remake of "%s". It replaces only Attack From Mars, Cactus '
-                          "Canyon, Medieval Madness, Monster Bash and FunHouse." % original)
-    if system == "wpc" and chosen not in REMAKE_SETS:
-        raise Refused('"%s" is not a VPMU set for a WPC table. Choose one of: %s.'
-                      % (chosen, ", ".join(REMAKE_SETS)))
-    if chosen != lower:
-        at = s.replace(rx(r'(\bcGameName\s*=\s*)"([^"]*)"'), lambda c: '%s"%s"' % (c[1], chosen))
-        changes.append('cGameName "%s" -> "%s" (%s)' % (original, chosen, lines_of(at)))
+                          "Canyon, Medieval Madness, Monster Bash, FunHouse, Tales of the Arabian Nights "
+                          "and Whirlwind." % original)
+    if remake_sets and chosen not in remake_sets:
+        raise Refused('"%s" is not a VPMU set for a table that loads %s. Choose one of: %s.'
+                      % (chosen, vbs, ", ".join(remake_sets)))
+    rename_game(s, original, chosen, changes)
 
-    # LoadVPM -> LoadVPMALT
+    # with LoadVPM, B2S.Server is the controller and starts VPX's own PinMAME
     switched = loader.lower() == "loadvpm"
-    if switched:
+    if not remake_sets:
+        start = rx(r'(?:\bCall\s+)?\bLoadVPM(?:ALT)?\s*\(?\s*"[^"]*"\s*,\s*"[^"]+\.vbs"(?:\s*,\s*[\w.]+)?(?:\s*\))?')
+        code, comment = split_comment(s.lines[load_line])
+        s.lines[load_line] = start.sub(lambda c: START, code, count=1) + comment
+        changes.append("%s %s -> VPMU's controller, which adds it (line %d)" % (loader, vbs, load_line + 1))
+        # the plugin adds its script only to a table that has no core.vbs yet, and loads that itself
+        core = s.replace(rx(r'\bExecuteGlobal\s+GetTextFile\s*\(\s*"core\.vbs"\s*\)'), lambda c: "Err.Clear")
+        if core:
+            changes.append("leave core.vbs to VPMU (%s)" % lines_of(core))
+        if s.has(r"^\s*Sub\s+PadShieldArrive\b"):
+            warnings.append("an older vpmu-patcher converted this Godzilla, and it works the shield's and the "
+                            "building's switches, which VPMU now does itself: convert the original table again")
+    elif switched:
         code, comment = split_comment(s.lines[load_line])
         # The version required is VPinMAME's, so it is dropped, as in the README.
         new = load.sub(lambda c: c[0].replace(c[1], "LoadVPMALT", 1).replace('"%s"' % c[2], '""', 1),
@@ -141,8 +165,8 @@ def patch(text, set_name=None, modsol=False):
 
     before, at_end = [], []       # statements to go in front of the load call, and at the end
 
-    controller = rx(r'GetTextFile\s*\(\s*"controller\.vbs"')
-    if not any(controller.search(split_comment(ln)[0]) for ln in s.lines[:load_line]):
+    # anywhere: it may be in a sub that stands below the load call and is called above it
+    if not s.has(r'GetTextFile\s*\(\s*"controller\.vbs"'):
         before += ["On Error Resume Next",
                    'ExecuteGlobal GetTextFile("controller.vbs")',
                    'If Err Then MsgBox "You need the controller.vbs in order to run this table"',
@@ -153,8 +177,8 @@ def patch(text, set_name=None, modsol=False):
         before.append('Const B2ScGameName = "%s"' % original)
         changes.append('add B2ScGameName = "%s" so the backglass and DOF keep their name' % original)
 
-    # spike2.vbs makes its own controller; the other system scripts leave it to controller.vbs.
-    if system != "spike2":
+    # WPC.VBS and S11.VBS leave making the controller to controller.vbs.
+    if remake_sets:
         created = s.replace(rx(r'CreateObject\s*\(\s*"VPinMAME\.Controller"\s*\)'),
                             lambda c: 'CreateObject("VPMU.Controller")')
         if created:
@@ -170,9 +194,9 @@ def patch(text, set_name=None, modsol=False):
                           'CreateObject("VPMU.Controller") : End Function')
             changes.append("make VPMU the controller (replace LoadVPinMAME)")
     elif s.has(r'CreateObject\s*\(\s*"VPinMAME\.Controller"'):
-        warnings.append("the script creates VPinMAME.Controller itself; spike2.vbs should make the controller")
+        warnings.append("the script creates VPinMAME.Controller itself; VPMU should be the controller")
 
-    # With LoadVPMALT the controller is the emulator, which has no B2S methods.
+    # The controller is now the emulator, which has no B2S methods.
     b2s = s.replace(rx(r"\bController\.(B2S\w+)"), lambda c: "B2SController." + c[1])
     if b2s:
         changes.append("Controller.B2S... -> B2SController (%s)" % lines_of(b2s))
@@ -215,6 +239,10 @@ def patch(text, set_name=None, modsol=False):
         if s.has(r"\.SolMask\s*\(\s*(1[02]\d\d|[a-z_]\w*)\s*\)"):
             warnings.append("the script still sets SolMask for bulb models; remove those for Cactus Canyon")
 
+    if system == "s11":
+        warnings.append("in the kit's service menu the Up/Down key must be a press, but S11.VBS makes it a "
+                        "toggle: the table has to handle that key itself")
+
     if system == "spike2":
         off = s.replace(rx(r"^(\s*)((Const|Dim)\s+(%s)\b(\s*=\s*\d+)?\s*)$" % SPIKE2_SWITCHES),
                         lambda c: "%s%s spike2.vbs declares this: %s" % (c[1], MARK, c[2]))
@@ -223,6 +251,40 @@ def patch(text, set_name=None, modsol=False):
         if s.has(r"^\s*(Const|Dim)\b.*\b(%s)\b" % SPIKE2_SWITCHES):
             warnings.append("the script declares cabinet switches that spike2.vbs also declares; remove them")
 
+    finish(s, modsol, changes, warnings)
+
+    if at_end:
+        if s.lines and s.lines[-1] == "":
+            s.lines.pop()
+        s.lines += ["", MARK + " VPMU helpers"] + at_end + [""]
+
+    return Patched(s.text(), chosen, changes, warnings)
+
+
+def patch_current(s, set_name, modsol):
+    """A table that makes VPMU's controller itself: its start stays as it is."""
+    changes, warnings = [], []
+    original = s.capture(r'\bcGameName\s*=\s*"([^"]*)"')
+    named = original or s.capture(r'\bController\.GameName\s*=\s*"([^"]*)"')
+    if named is None:
+        raise Refused("this table makes VPMU's controller, but its script names no game.")
+    chosen = (set_name or named).lower()
+    if chosen != named.lower():
+        if original is None:
+            raise Refused('no cGameName = "..." found in the script, so --set cannot change the game.')
+        rename_game(s, original, chosen, changes)
+    finish(s, modsol, changes, warnings)
+    return Patched(s.text(), chosen, changes, warnings, current=True)
+
+
+def rename_game(s, original, chosen, changes):
+    if chosen != original.lower():
+        at = s.replace(rx(r'(\bcGameName\s*=\s*)"([^"]*)"'), lambda c: '%s"%s"' % (c[1], chosen))
+        changes.append('cGameName "%s" -> "%s" (%s)' % (original, chosen, lines_of(at)))
+
+
+def finish(s, modsol, changes, warnings):
+    """What every table needs, however it starts: lamps, display links and levels."""
     guard_changed_lamps(s, changes, warnings)
 
     links = s.replace(rx(r"ctrl://PinMAME/"), lambda c: "ctrl://VPMU/")
@@ -243,13 +305,6 @@ def patch(text, set_name=None, modsol=False):
 
     if s.has(r"\.Games\s*\("):
         warnings.append("the script uses Controller.Games(...): check it works with VPMU")
-
-    if at_end:
-        if s.lines and s.lines[-1] == "":
-            s.lines.pop()
-        s.lines += ["", MARK + " VPMU helpers"] + at_end + [""]
-
-    return Patched(s.text(), chosen, changes, warnings)
 
 
 def guard_changed_lamps(s, changes, warnings):

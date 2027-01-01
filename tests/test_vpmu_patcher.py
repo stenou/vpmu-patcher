@@ -9,6 +9,8 @@ from win32com import storagecon
 from vpmu_patcher import cli, convert, rom, script, table  # noqa: F401 (cli: it must at least import)
 import vpxfile
 
+OLD_START = 'LoadVPMALT "", "spike2.vbs", 3.61'
+
 WPC = "\r\n".join([
     "Option Explicit",
     "Const UseVPMModSol = 2",
@@ -42,6 +44,18 @@ class Script(unittest.TestCase):
         text = 'Const cGameName = "cc_13"\nLoadVPM "", "WPC.VBS", 3.5\n'
         self.assertEqual(script.patch(text, "ccr_117").set, "ccr_117")
 
+    def test_converts_the_pedretti_remakes(self):
+        arabian = script.patch('Const cGameName = "totan_14"\nLoadVPM "02700000","WPC.vbs",3.56\n')
+        self.assertEqual(arabian.set, "totanr_0992")
+        whirl = script.patch('LoadVPM "01560000", "S11.VBS", 3.26\nConst cGameName="whirl_l3"\n')
+        self.assertEqual(whirl.set, "whirltc_070")
+        self.assertIn('LoadVPMALT "", "S11.VBS", 3.26', whirl.script)
+        self.assertIn("Function VPMUController()", whirl.script)
+        for text, name in [('Const cGameName = "whirl_l3"\nLoadVPM "", "S11.VBS", 3.2\n', "mmr_300"),
+                           ('Const cGameName = "bk2k_l4"\nLoadVPM "", "S11.VBS", 3.2\n', None)]:
+            with self.assertRaises(script.Refused):
+                script.patch(text, name)
+
     def test_refuses_what_it_cannot_run(self):
         for text in ['Const cGameName = "rush"\nLoadEM\n',
                      'Const cGameName = "x"\nLoadVPM "", "sam.vbs", 3.1\n',
@@ -54,7 +68,39 @@ class Script(unittest.TestCase):
                          'LoadVPM "", "spike2.vbs", 3.61\n')
         self.assertEqual(p.set, "dpool_116")
         self.assertNotIn("VPMUController", p.script)
+        self.assertNotIn("LoadVPM", p.script)
+        self.assertIn("\n" + script.START + "\n", p.script)
+        self.assertLess(p.script.index('GetTextFile("controller.vbs")'), p.script.index(script.START))
         self.assertIn("spike2.vbs declares this: Const swTilt = 91", p.script)
+
+    def test_updates_the_older_start(self):
+        head = 'Const cGameName = "pulpf_104"\nConst B2ScGameName = "pf"\nExecuteGlobal GetTextFile("controller.vbs")\n'
+        for old in ['LoadVPMALT "", "cgc.vbs", 3.61', 'Call LoadVPMALT("", "cgc.vbs", 3.61)']:
+            p = script.patch(head + old + "   ' start\n")
+            self.assertEqual(p.script, head + script.START + "   ' start\n")
+            self.assertEqual(p.set, "pulpf_104")
+
+    def test_finds_controller_vbs_in_a_sub_below_the_start(self):
+        p = script.patch('Const cGameName = "mando_145h"\nLoadCoreFiles\n' + OLD_START + "\nSub LoadCoreFiles\n"
+                         'ExecuteGlobal PadB2SText(GetTextFile("controller.vbs"))\nEnd Sub\n')
+        self.assertEqual(p.script.count("controller.vbs"), 1)
+
+    def test_warns_about_an_older_godzilla_conversion(self):
+        p = script.patch('Const cGameName = "godzilla_116h"\n' + OLD_START + "\nSub PadShieldArrive\nEnd Sub\n")
+        self.assertTrue(any("convert the original" in w for w in p.warnings))
+
+    def test_leaves_core_vbs_to_the_plugin(self):
+        p = script.patch('Const cGameName = "jw_102"\nExecuteGlobal GetTextFile("core.vbs") : If Err Then MsgBox "x"\n'
+                         + OLD_START + "\n")
+        self.assertIn('\nErr.Clear : If Err Then MsgBox "x"\n', p.script)
+
+    def test_a_table_with_the_current_start_keeps_it(self):
+        text = ('Const cGameName = "ff_106"\nConst UseVPMModSol = 2\nExecuteGlobal GetTextFile("controller.vbs")\n'
+                + script.START + "\n")
+        for more in ("", "If Old Then\n" + OLD_START + "\nEnd If\n"):
+            p = script.patch(text + more)
+            self.assertEqual((p.script, p.set, p.changes, p.current), (text + more, "ff_106", [], True))
+        self.assertIn('cGameName = "ff_105"', script.patch(text, "ff_105").script)
 
     def test_guards_unchecked_changed_lamps_only(self):
         unchecked = HEAD + "  chg = Controller.ChangedLamps\n  For i = 0 To UBound(chg)\n"
@@ -109,6 +155,7 @@ class Table(unittest.TestCase):
             self.assertEqual((t.script, t.encoding), ("old caf\xe9", "latin-1"))
             streams, items, changes, warnings = table.plan_items(t.vpx.items)
             self.assertEqual(len(changes), 3)
+            self.assertEqual(table.plan_items(t.vpx.items, timers=())[1], [])
             table.write(source, output, gamedata=t.gamedata_with("new caf\xe9"),
                         new_items=items, streams=streams)
 
@@ -155,14 +202,14 @@ class Convert(unittest.TestCase):
         self.assertEqual(convert.upper_flippers(tail, m, devices),
                          'SolCallback(sLRFlipper) = "R"\nSolCallback(9) = "U"\n')
 
-    def test_loads_spike2_after_controller_vbs(self):
+    def test_starts_vpmu_after_controller_vbs(self):
         head = "\n".join(['Const cGameName = "John_wick_legend"', "LoadCoreFiles", "Sub LoadCoreFiles",
                           '    ExecuteGlobal GetTextFile("core.vbs")', '    If Err Then MsgBox "x"',
                           '    ExecuteGlobal GetTextFile("controller.vbs")', "End Sub",
                           "Sub Table1_Init", "    LoadEM", "End Sub"])
         out = convert.edit_table_part(head, "jw_102").split("\n")
         self.assertIn('Const B2ScGameName = "John_wick_legend"   \' the backglass and DOF name', out)
-        self.assertEqual(out[out.index("LoadCoreFiles") + 1], 'LoadVPMALT "", "spike2.vbs", 3.61')
+        self.assertEqual(out[out.index("LoadCoreFiles") + 1], script.START)
         self.assertNotIn('    ExecuteGlobal GetTextFile("core.vbs")', out)
         self.assertNotIn("    LoadEM", out)
 
@@ -184,20 +231,22 @@ class Convert(unittest.TestCase):
             self.assertTrue(convert.find_map(text, built_in).endswith("john_wick_pro.shadow.json"))
             self.assertIsNone(convert.find_map("another table", built_in))
 
-    def test_spike2_loads_after_the_games_name(self):
+    def test_starts_vpmu_after_the_games_name(self):
         head = "\n".join(["LoadCoreFiles", "Sub LoadCoreFiles", 'ExecuteGlobal GetTextFile("controller.vbs")',
                           "End Sub", 'Const cGameName = "jpsdeadpool"', ""])
         out = convert.edit_table_part(head, "dpool_116").split("\n")
-        self.assertLess(out.index("Const Spike2UseVPMU = True"), out.index('LoadVPMALT "", "spike2.vbs", 3.61'))
+        self.assertLess(out.index('Const cGameName = "dpool_116"'), out.index(script.START))
 
-    def test_spike2_replaces_a_tables_own_loader(self):
+    def test_starts_vpmu_in_a_table_with_its_own_loader(self):
         head = "\n".join(['Const cGameName = "bksor"', "LoadCoreFiles", "Sub LoadCoreFiles", "On Error Resume Next",
                           'ExecuteGlobal GetTextFile("core.vbs")', 'If Err Then MsgBox "no core.vbs"', "End Sub",
                           "Sub LoadVPMALT(a, b, c)", "LoadController(\"VPMALT\")", "End Sub",
                           "Sub LoadVPinMAME", "End Sub", "Sub LoadController(t)", "\tLoadVPinMAME", "End Sub", ""])
         out = convert.edit_table_part(head, "bksor_119h").split("\n")
-        self.assertLess(out.index("Const Spike2UseVPMU = True"), out.index('LoadVPMALT "", "spike2.vbs", 3.61'))
-        self.assertLess(out.index("On Error Goto 0"), out.index('LoadVPMALT "", "spike2.vbs", 3.61'))
+        start = out.index(script.START)
+        self.assertLess(out.index('Const cGameName = "bksor_119h"'), start)
+        self.assertEqual(out[start - 1], "On Error Goto 0")
+        self.assertTrue(out[start + 1].startswith('LoadController "VPMALT"'))
         self.assertIn("Sub PadOldLoadVPinMAME", out)
         self.assertIn('\tLoadVPinMAME "", "spike2.vbs", 3.61', out)
 

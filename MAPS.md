@@ -12,9 +12,8 @@ Start small, with just enough to start a game and serve a ball, then add to it.
 
 ## 1. Check the table can be converted
 
-- VPMU lists the game as a Stern SPIKE 2 title. To make its ROM set from your own SD card image, use the
-  VPMU repository's `rom-builder`:
-  `.\Build-RomSet.ps1 -Image <card>.sdcard.raw -OutDir <folder>`.
+- VPMU lists the game as a Stern SPIKE 2 title. To make its ROM set from your own SD card image, use
+  **Add a game** in the VPMU app, or `VPMU --build <card>.sdcard.raw --out <folder>`.
 - The table's script has a `cGameName`, loads `controller.vbs`, and has `SolLFlipper` and `SolRFlipper`
   subs.
 - The table has a drain kicker, a ball release kicker and a timer (usually `PulseTimer`).

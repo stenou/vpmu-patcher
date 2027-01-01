@@ -18,15 +18,17 @@ Makes a copy of a Visual Pinball X table that runs the real game on the
 | Star Wars LE 0.8 VR TFC MOD by TreeFarmerCharlie (untested; from Llyrric's Pro layout) | `swars_131h` |
 | Black Knight: Sword of Rage LE by Vinch52 & Meakin68 (untested) | `bksor_119h` |
 | Attack From Mars, Cactus Canyon, Medieval Madness, Monster Bash or FunHouse, built on `WPC.VBS` | `afmr_100`, `ccr_115`, `mmr_300`, `mbr_103` or `fh2_11` |
+| Tales of the Arabian Nights, built on `WPC.VBS` (untested) | `totanr_0992` |
+| Whirlwind, built on `S11.VBS` (untested) | `whirltc_070` |
 | A table already made for `spike2.vbs` or `cgc.vbs` | the one it names |
 
 Not listed? See [Other tables](#other-tables).
 
 ### 2. Get ready
 
-- A VPX version with plugin support, with the VPMU plugin installed and enabled.
+- VPX 10.9 or newer, with the VPMU plugin 1.2.16 or newer installed and enabled.
 - Your own ROM set. This tool includes no ROMs or tables;
-  [VPMU explains how to make a set](https://github.com/VPMUnleashed/vpmu#readme).
+  [VPMU explains how to make a set](https://github.com/VPMUnleashed/vpmu#making-a-rom-set).
 - `vpmu-patcher-windows-x64.zip` from the Releases page, unzipped. Nothing needs installing.
 
 ### 3. Put the ROM set beside your table
@@ -57,6 +59,13 @@ Open `My Table (VPMU).vpx`, in the same folder. Your original table is not chang
 | `this table loads no PinMAME system script` | there is no built-in map for this table: see [Other tables](#other-tables) |
 | `this table loads ... VPMU only runs tables built on ...` | VPMU does not run this table's machine |
 | `... exists; use --force to replace it` | delete or rename the earlier `(VPMU)` table, then try again |
+
+### VPMU says the table's script is out of date
+
+VPMU 1.2.16 changed how a table starts it, and will stop supporting the old way.
+
+- **Converted by vpmu-patcher 0.2.11 or older:** convert your original table again, and use the new copy.
+- **Any other table:** drag it onto `vpmu-patcher.exe`. The new copy starts the new way.
 
 ## Other tables
 
@@ -98,7 +107,7 @@ For use from a terminal.
 | `--set <set>` | choose the ROM set |
 | `--map <file>` | convert using this map |
 | `--rom <zip>` | convert using a ROM set kept elsewhere (VPMU still needs it to play) |
-| `--modsol` | for `WPC.VBS`, `spike2.vbs` and `cgc.vbs` tables: lamp fades (`UseVPMModSol = 2`) |
+| `--modsol` | for `WPC.VBS`, `S11.VBS`, `spike2.vbs` and `cgc.vbs` tables: lamp fades (`UseVPMModSol = 2`) |
 | `--link-dmd` | for the same tables: link unlinked DMD flashers to VPMU's display |
 | `--script-out <file>` | also save the new script, to review it |
 
