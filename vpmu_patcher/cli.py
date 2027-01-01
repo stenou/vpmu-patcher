@@ -6,6 +6,9 @@ import sys
 from vpmu_patcher import __version__, convert, godzilla, rom, script, table
 
 
+PLUGIN = "the VPMU plugin, 1.2.16 or newer, enabled in VPX"
+
+
 class Failed(Exception):
     pass
 
@@ -61,7 +64,9 @@ def save_script(path, text, encoding):
 
 def run_patch(args, source_table, source_script, output):
     patched = script.patch(source_script, args.set, args.modsol)
-    streams, items, changes, warnings = table.plan_items(source_table.vpx.items, args.link_dmd)
+    # a table already made for VPMU may run core.vbs from timers of its own
+    timers = () if patched.current else table.TIMERS
+    streams, items, changes, warnings = table.plan_items(source_table.vpx.items, args.link_dmd, timers)
     changes = patched.changes + changes
 
     print("%s -> set %s" % (args.table, patched.set))
@@ -82,7 +87,7 @@ def run_patch(args, source_table, source_script, output):
     print("Wrote " + output)
     for path in table.copy_companions(args.table, output):
         print("Copied " + path)
-    print("Still needed: the VPMU plugin enabled in VPX, and %s.zip in PinMAME's roms folder." % patched.set)
+    print("Still needed: %s, and %s.zip in PinMAME's roms folder." % (PLUGIN, patched.set))
 
 
 def run_convert(args, source_table, source_script, output, map_path):
@@ -117,7 +122,7 @@ def run_convert(args, source_table, source_script, output, map_path):
     beside = os.path.join(os.path.dirname(os.path.abspath(output)), "pinmame", "roms", set_name + ".zip")
     if not os.path.isfile(beside):
         print("  ! to play, VPMU needs %s.zip in %s" % (set_name, os.path.dirname(beside)))
-    print("Still needed: the VPMU plugin enabled in VPX.")
+    print("Still needed: %s." % PLUGIN)
 
 
 def run(args):

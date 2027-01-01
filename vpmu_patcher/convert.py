@@ -4,7 +4,8 @@ The matching of table objects to the machine, and the script generator, are Pinb
 Decryptor's (see upstream/). That generator targets its own controller, so this module:
 
   * translates its switch, coil and lamp numbers to the machine's own, read from the ROM;
-  * replaces its controller start-up with spike2.vbs, as VPMU's README describes;
+  * replaces its controller start-up with VPMU's, as VPMU's README describes: the plugin adds spike2.vbs
+    when the script names the game;
   * replaces its lamp handling with a loop over VPMU's per-lamp levels.
 """
 import json
@@ -17,6 +18,7 @@ import vpxshadow
 import vpxsounds
 
 from vpmu_patcher import rom
+from vpmu_patcher.script import START
 
 MARKER = "'==== PAD: the Spike 2 emulator drives this table (vpxshadow.py) ===="
 # the map's service switch -> spike2.vbs's name for it. The CPU board's numbers differ by game
@@ -290,17 +292,17 @@ def lamp_script(m, devices):
 
 
 def edit_table_part(head, set_name):
-    """The table's own script: name the set and load spike2.vbs."""
+    """The table's own script: name the set and make VPMU the controller."""
     lines = head.split("\n")
     name = re.compile(r'^\s*(?:Const\s+)?cGameName\s*=\s*"([^"]*)"', re.I)
     at = next((i for i, ln in enumerate(lines) if name.match(ln)), None)
     if at is None:
         raise ConvertError("the table's script has no cGameName")
-    lines[at:at + 1] = ['Const cGameName = "%s"' % set_name,
-                        'Const B2ScGameName = "%s"   \' the backglass and DOF name' % name.match(lines[at])[1],
-                        "Const Spike2UseVPMU = True"]
+    b2s_name = 'Const B2ScGameName = "%s"   \' the backglass and DOF name' % name.match(lines[at])[1]
+    lines[at:at + 1] = ['Const cGameName = "%s"' % set_name, b2s_name]
 
-    # spike2.vbs loads core.vbs itself, and LoadEM would put B2S.Server in `Controller`
+    # VPMU adds spike2.vbs, which loads core.vbs, only to a script that has no core.vbs yet; and LoadEM would
+    # put B2S.Server in `Controller`
     core_at = None
     for i, line in enumerate(lines):
         if re.match(r'\s*ExecuteGlobal\s+GetTextFile\(\s*"core\.vbs"', line, re.I):
@@ -309,22 +311,22 @@ def edit_table_part(head, set_name):
             if i + 1 < len(lines) and re.match(r"\s*If\s+Err\b", lines[i + 1], re.I):
                 lines[i + 1] = ""
         elif re.match(r"\s*(?:Pad)?LoadEM\b", line, re.I):
-            lines[i] = "' LoadEM: LoadVPMALT started B2S beside VPMU"
+            lines[i] = "' LoadEM: VPMU started B2S beside it"
 
-    # LoadVPMALT comes from controller.vbs, so it goes after that is loaded
+    # `Controller` and the B2S start come from controller.vbs, so VPMU's start goes after that is loaded
     loads = re.compile(r'^[^\']*GetTextFile\(\s*"controller\.vbs"', re.I)
     at = next((i for i, ln in enumerate(lines) if loads.match(ln)), None)
-    call = 'LoadVPMALT "", "spike2.vbs", 3.61'
     if at is None:
-        own = _own_loader(lines)
-        if own is None or core_at is None:
+        b2s_start = _own_loader(lines)
+        if b2s_start is None or core_at is None:
             raise ConvertError("the table does not load controller.vbs")
         # the table carries controller.vbs's loader subs and loads core.vbs where its global code starts, so
-        # spike2.vbs takes that place
-        named = lines.index("Const Spike2UseVPMU = True")
+        # VPMU's start takes that place
+        named = lines.index(b2s_name)
         if core_at < named:
             raise ConvertError("the table loads core.vbs before it names its game")
-        lines[core_at] = "On Error Goto 0\n" + call   # not inside the sub's On Error Resume Next
+        # not inside the sub's On Error Resume Next
+        lines[core_at] = "\n".join(["On Error Goto 0", START] + b2s_start)
         return "\n".join(lines)
     sub = None
     for i in range(at, -1, -1):
@@ -342,25 +344,29 @@ def edit_table_part(head, set_name):
     else:
         while at + 1 < len(lines) and re.match(r"\s*(If\s+Err\b|On\s+Error\s+Goto\s+0)", lines[at + 1], re.I):
             at += 1
-    # spike2.vbs reads cGameName and Spike2UseVPMU as it loads, so it also goes after those
-    named = lines.index("Const Spike2UseVPMU = True")
-    lines.insert(max(at, named) + 1, call)
+    # the start reads cGameName and B2ScGameName, so it also goes after those
+    lines.insert(max(at, lines.index(b2s_name)) + 1, START)
     return "\n".join(lines)
 
 
 def _own_loader(lines):
-    """True, with the table's own LoadVPinMAME made over for spike2.vbs, when it carries its own loader subs
-    (LoadVPMALT, LoadController) instead of loading controller.vbs; None when it does not."""
+    """The lines that start B2S, with the table's own LoadVPinMAME made over for VPMU, when it carries its own
+    loader subs (LoadVPMALT, LoadController) instead of loading controller.vbs; None when it does not."""
     if not any(re.match(r"\s*Sub\s+LoadVPMALT\b", ln, re.I) for ln in lines):
         return None
-    # spike2.vbs defines LoadVPinMAME(VPMver, VBSfile, VBSver), which the table's own would clash with
+    # the plugin defines a LoadVPinMAME(VPMver, VBSfile, VBSver) that keeps VPMU the controller: the table's own
+    # makes way for it
     for i, ln in enumerate(lines):
         if re.match(r"\s*Sub\s+LoadVPinMAME\s*(?:\(\s*\))?\s*$", ln, re.I):
             lines[i] = ln.replace("LoadVPinMAME", "PadOldLoadVPinMAME")
     for i, ln in enumerate(lines):
         if re.match(r"\s*LoadVPinMAME\s*$", ln, re.I):
             lines[i] = re.sub(r"LoadVPinMAME", 'LoadVPinMAME "", "spike2.vbs", 3.61', ln, flags=re.I)
-    return True
+    # the plugin calls controller.vbs 1.3's LoadController("VPMALT", "", "", 0) for B2S. That fails on an older
+    # copy's, which takes the type only, so the script calls that one itself
+    if any(re.match(r"\s*Sub\s+LoadController\s*\(\s*\w+\s*\)", ln, re.I) for ln in lines):
+        return ['LoadController "VPMALT"   \' B2S beside VPMU']
+    return []
 
 
 def tilt_objects(m):
@@ -487,6 +493,8 @@ class Conversion:
 
             self.report = []
             script_text = script_text.replace("\r\n", "\n")
+            if MARKER in script_text and re.search(r'^\s*LoadVPMALT\s*"",\s*"spike2\.vbs"', script_text, re.M | re.I):
+                raise ConvertError("an older vpmu-patcher converted this table: convert the original table again")
             if MARKER in script_text:
                 # a mod saved from an already patched table (the Godzilla Pro colour mod) has the
                 # bridge and its objects: patching again would define everything twice

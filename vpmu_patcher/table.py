@@ -82,7 +82,7 @@ def relink_flasher(data, link_dmd):
     return new, name, unlinked
 
 
-def plan_items(items, link_dmd=False):
+def plan_items(items, link_dmd=False, timers=TIMERS):
     """Which game items to change and add: (streams, new items, changes, warnings)."""
     streams, new_items, changes, warnings, unlinked = {}, [], [], [], []
     names = set()
@@ -99,7 +99,7 @@ def plan_items(items, link_dmd=False):
     if unlinked:
         warnings.append("DMD flashers with no LINK (%s): if the display stays blank, use --link-dmd"
                         % ", ".join(unlinked))
-    for name, interval in TIMERS:
+    for name, interval in timers:
         if name.lower() not in names:
             new_items.append(timer_item(name, interval))
             changes.append("add the timer %s" % name)
